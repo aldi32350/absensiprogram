@@ -17,7 +17,7 @@ SSH=(ssh -i "$KEY" -o BatchMode=yes -o ServerAliveInterval=20 -o ServerAliveCoun
 
 echo "→ Upload kode ke $VPS:$DIR"
 tar --exclude=./dev/.data --exclude=./.git --exclude=./data --exclude=node_modules -czf - . \
-  | "${SSH[@]}" "mkdir -p $DIR/data && tar -xzf - -C $DIR"
+  | "${SSH[@]}" "mkdir -p $DIR/data && rm -rf $DIR/src $DIR/dev && tar -xzf - -C $DIR"   # folder kode dibersihkan dulu agar file yang dihapus ikut hilang
 
 if ! "${SSH[@]}" "test -s $DIR/data/db.json"; then
   if [ -f dev/.data/db.json ]; then
