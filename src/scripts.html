@@ -191,11 +191,11 @@
         var b = e.target.closest('.dd-opt'); if (b && !b.disabled) pilih(+b.dataset.i);
       });
       if (cari) {
-        cari.addEventListener('input', function () {
+        cari.addEventListener('input', App.debounce(function () {
           var q = App.norm(cari.value);
           App.$$('.dd-opt', pop).forEach(function (b) { b.hidden = !!q && App.norm(b.textContent).indexOf(q) === -1; });
           kursor = -1;
-        });
+        }, 100));
         setTimeout(function () { if (window.innerWidth > 640) cari.focus(); }, 10);
       }
       function onKey(e) {
@@ -447,6 +447,17 @@
 
   /** Normalisasi teks untuk pencarian (huruf kecil, tanpa spasi ganda). */
   App.norm = function (s) { return String(s || '').toLowerCase().replace(/\s+/g, ' ').trim(); };
+
+  /** Tunda pemanggilan fn sampai pengguna berhenti mengetik selama ms milidetik (default 150 ms). */
+  App.debounce = function (fn, ms) {
+    var timer = null;
+    var wait = ms || 150;
+    return function () {
+      var ctx = this, args = arguments;
+      clearTimeout(timer);
+      timer = setTimeout(function () { fn.apply(ctx, args); }, wait);
+    };
+  };
 
   /** Muat script eksternal sekali saja. */
   var loaded = {};

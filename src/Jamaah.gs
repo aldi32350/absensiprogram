@@ -71,6 +71,7 @@ function gantiNoJamaah_(lama, baru) {
     if (!col) return;
     var sh = getSheet_(t);
     readAll_(t).forEach(function (r) { if (r.id_jamaah === lama) sh.getRange(r._row, col).setValue(baru); });
+    invalidateCache_(t);
   });
 }
 
@@ -117,6 +118,7 @@ function hapusBarisJamaah_(tabel, id) {
   if (!rows.length) return 0;
   var sh = getSheet_(tabel);
   rows.forEach(function (r) { sh.deleteRow(r._row); });
+  invalidateCache_(tabel);
   return rows.length;
 }
 
@@ -189,6 +191,7 @@ function importJamaah(token, rows) {
           skipped.push({ baris: line, nama: clean_(raw && raw.nama), alasan: err.message });
         }
       });
+      if (updated) invalidateCache_('DATA_JAMAAH');
       appendRows_('DATA_JAMAAH', added);
       var fBaru = syncFasilitatorDariJamaah_();   // nama fasilitator baru dari file → masuk menu Fasilitator
       if (fBaru) warnings.push({ baris: '-', nama: '', info: fBaru + ' fasilitator baru ditambahkan ke menu Fasilitator' });
@@ -233,6 +236,7 @@ function isiNoJamaahKosong_() {
     j.tanggal_daftar = j.tanggal_daftar || today_();
     sh.getRange(j._row, 1, 1, SCHEMA.DATA_JAMAAH.length).setValues([objToRow_('DATA_JAMAAH', j)]);
   });
+  invalidateCache_('DATA_JAMAAH');
   logActivity_('system', 'system', 'No Jamaah otomatis untuk ' + rows.length + ' baris yang ditempel langsung di sheet');
   return rows.length;
 }

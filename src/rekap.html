@@ -32,7 +32,8 @@
     jspdf: 'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js',
     autotable: 'https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js'
   };
-  var S = { tab: 'pertemuan', meta: null, sesiList: [], title: '', tables: [], last: null };
+  var RK_PAGE = 100;
+  var S = { tab: 'pertemuan', meta: null, sesiList: [], title: '', tables: [], last: null, limit: 100 };
 
   /* ---------------- Util tampilan ---------------- */
   function pctCell(p) {
@@ -42,9 +43,16 @@
   function stat(label, value, cls, icon) {
     return '<div class="kstat ' + (cls || '') + '"><div class="ic"><i data-lucide="' + icon + '"></i></div><div class="l">' + label + '</div><div class="v">' + value + '</div></div>';
   }
-  function table(title, headHtml, bodyHtml, note) {
+  function table(title, headHtml, bodyHtml, note, footHtml) {
     return '<div class="card panel"><div class="panel-head"><h2>' + title + '</h2>' + (note ? '<span class="dim">' + note + '</span>' : '') + '</div>' +
-      '<div class="table-wrap" style="box-shadow:none;border-radius:12px"><table class="table"><thead><tr>' + headHtml + '</tr></thead><tbody>' + bodyHtml + '</tbody></table></div></div>';
+      '<div class="table-wrap" style="box-shadow:none;border-radius:12px"><table class="table"><thead><tr>' + headHtml + '</tr></thead><tbody>' + bodyHtml + '</tbody></table></div>' +
+      (footHtml || '') + '</div>';
+  }
+  function moreFooterHtml(total, shown) {
+    if (total <= shown) return '';
+    return '<div style="padding:10px 14px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap" class="dim">' +
+      '<span>Menampilkan <b>' + shown + '</b> dari <b>' + total + '</b> baris (Export tetap memuat semua ' + total + ' baris).</span>' +
+      '<button type="button" class="btn sm" data-rk-more>Muat ' + Math.min(RK_PAGE, total - shown) + ' lagi</button></div>';
   }
   function th(list) { return list.map(function (h) { return '<th' + (h[1] ? ' style="text-align:' + h[1] + '"' : '') + '>' + h[0] + '</th>'; }).join(''); }
   function badge(st) { return st === 'Belum tercatat' ? '<span class="badge">Belum tercatat</span>' : App.statusBadge(st); }
@@ -92,6 +100,7 @@
 
   /* ---------------- Render per tab ---------------- */
   function run() {
+    S.limit = RK_PAGE;
     var p;
     if (S.tab === 'pertemuan') {
       if (!$('#rkProgram').value) return App.toast('Pilih program dulu.', 'warn');
@@ -224,7 +233,7 @@
     var r = d.ringkas, s = d.sesi;
     S.title = 'Rekap Sesi ' + d.program.nama_program + ' ' + s.tanggal;
     Admin.setSubtitle(d.program.nama_program + ' · ' + App.tgl(s.tanggal, true) + (s.jam_mulai ? ' · ' + s.jam_mulai : '') + ' · ' + s.status);
-    var body = d.rows.map(function (x) {
+    var body = d.rows.slice(0, S.limit).map(function (x) {
       var act = x.id_absensi
         ? '<button class="btn" data-edit="' + App.esc(x.id_absensi) + '" title="Koreksi status"><i data-lucide="pencil"></i></button>' +
           '<button class="btn" data-del="' + App.esc(x.id_absensi) + '" title="Hapus data"><i data-lucide="trash-2"></i></button>'
@@ -245,7 +254,7 @@
         stat('Izin / Sakit / Alpa', r.Izin + ' / ' + r.Sakit + ' / ' + r.Alpa, r.Alpa ? 'bad' : '', 'x') +
       '</div>' +
       table('Daftar jamaah tercatat', th([['Nama'], ['Desa'], ['Status'], ['Jam hadir'], ['Selesai'], ['Metode'], ['Petugas'], ['Keterangan'], ['Aksi', 'right']]),
-        body || '<tr><td colspan="9" class="empty">Belum ada yang tercatat di sesi ini.</td></tr>', d.rows.length + ' orang');
+        body || '<tr><td colspan="9" class="empty">Belum ada yang tercatat di sesi ini.</td></tr>', d.rows.length + ' orang', moreFooterHtml(d.rows.length, Math.min(d.rows.length, S.limit)));
     S.tables = [{
       name: 'Sesi ' + s.tanggal,
       headers: ['ID Jamaah', 'Nama', 'Desa', 'Peserta', 'Status', 'Waktu Hadir', 'Waktu Selesai', 'Hadiah', 'Metode', 'Petugas', 'Keterangan'],
@@ -264,7 +273,7 @@
         '<td class="mono">' + s.Hadir + ' / ' + s.peserta + '</td><td class="mono">' + (s.Selesai || 0) + ' 🎁</td><td class="mono hide-sm-col">' + s.Izin + '</td><td class="mono hide-sm-col">' + s.Sakit + '</td>' +
         '<td class="mono hide-sm-col">' + s.Alpa + '</td><td>' + pctCell(s.pct) + '</td><td>' + App.statusBadge(s.status) + '</td></tr>';
     }).join('');
-    var jBody = d.jamaah.map(function (j) {
+    var jBody = d.jamaah.slice(0, S.limit).map(function (j) {
       return '<tr><td><b>' + App.esc(j.nama) + '</b><div class="dim mono">' + App.esc(j.id_jamaah) + (j.peserta ? '' : ' · tamu') + '</div></td>' +
         '<td class="hide-sm-col">' + App.esc(j.kelompok || '') + '</td><td class="mono">' + j.Hadir + ' / ' + j.sesi + '</td>' +
         '<td class="mono hide-sm-col">' + j.Izin + '</td><td class="mono hide-sm-col">' + j.Sakit + '</td><td class="mono hide-sm-col">' + j.Alpa + '</td><td>' + pctCell(j.pct) + '</td></tr>';
@@ -279,7 +288,7 @@
       table('Kehadiran per sesi', th([['Tanggal'], ['Hadir'], ['Selesai'], ['Izin'], ['Sakit'], ['Alpa'], ['% Hadir'], ['Status']]),
         sesiBody || '<tr><td colspan="8" class="empty">Tidak ada sesi pada periode ini.</td></tr>') +
       table('Persentase kehadiran per jamaah', th([['Nama'], ['Desa'], ['Hadir'], ['Izin'], ['Sakit'], ['Alpa'], ['% Hadir']]),
-        jBody || '<tr><td colspan="7" class="empty">Tidak ada data.</td></tr>', 'dihitung dari sesi setelah tanggal daftar');
+        jBody || '<tr><td colspan="7" class="empty">Tidak ada data.</td></tr>', 'dihitung dari sesi setelah tanggal daftar', moreFooterHtml(d.jamaah.length, Math.min(d.jamaah.length, S.limit)));
     S.tables = [
       { name: 'Per Sesi', headers: ['Tanggal', 'Jam', 'Peserta', 'Hadir', 'Selesai (hadiah)', 'Izin', 'Sakit', 'Alpa', '% Hadir', 'Status'],
         rows: d.sesi.map(function (s) { return [s.tanggal, s.jam_mulai, s.peserta, s.Hadir, s.Selesai || 0, s.Izin, s.Sakit, s.Alpa, s.pct, s.status]; }) },
@@ -301,7 +310,7 @@
         '<td class="mono">' + p.Hadir + ' / ' + p.sesi + '</td><td class="mono hide-sm-col">' + p.Izin + '</td><td class="mono hide-sm-col">' + p.Sakit + '</td>' +
         '<td class="mono hide-sm-col">' + p.Alpa + '</td><td>' + pctCell(p.pct) + '</td></tr>';
     }).join('');
-    var hBody = d.riwayat.map(function (x) {
+    var hBody = d.riwayat.slice(0, S.limit).map(function (x) {
       return '<tr><td>' + App.esc(App.tgl(x.tanggal, true)) + '</td><td>' + App.esc(x.nama_program) + '</td><td>' + App.statusBadge(x.status) + '</td>' +
         '<td class="mono">' + App.esc(App.jam(x.waktu)) + '</td><td class="hide-sm-col">' + App.esc(x.metode) + ' · ' + App.esc(x.petugas) + '</td>' +
         '<td><div class="actions"><button class="btn" data-edit="' + App.esc(x.id_absensi) + '" title="Koreksi"><i data-lucide="pencil"></i></button>' +
@@ -317,7 +326,7 @@
       table('Persentase per program', th([['Program'], ['Hadir'], ['Izin'], ['Sakit'], ['Alpa'], ['% Hadir']]),
         pBody || '<tr><td colspan="6" class="empty">Tidak ada program.</td></tr>') +
       table('Riwayat absensi', th([['Tanggal'], ['Program'], ['Status'], ['Jam'], ['Metode · Petugas'], ['Aksi', 'right']]),
-        hBody || '<tr><td colspan="6" class="empty">Belum ada riwayat pada periode ini.</td></tr>');
+        hBody || '<tr><td colspan="6" class="empty">Belum ada riwayat pada periode ini.</td></tr>', '', moreFooterHtml(d.riwayat.length, Math.min(d.riwayat.length, S.limit)));
     S.tables = [
       { name: 'Per Program', headers: ['Program', 'Peserta', 'Jumlah Sesi', 'Hadir', 'Izin', 'Sakit', 'Alpa', '% Hadir'],
         rows: d.perProgram.map(function (p) { return [p.nama_program, p.peserta ? 'Ya' : 'Tamu', p.sesi, p.Hadir, p.Izin, p.Sakit, p.Alpa, p.pct]; }) },
@@ -333,7 +342,7 @@
     Admin.setSubtitle('Semua petugas · ' + App.tgl(d.range.dari) + ' – ' + App.tgl(d.range.sampai));
     var total = 0, kamera = 0, scanner = 0, manual = 0;
     d.rows.forEach(function (x) { total += x.total; kamera += x.kamera; scanner += x.scanner; manual += x.manual; });
-    var body = d.rows.map(function (x) {
+    var body = d.rows.slice(0, S.limit).map(function (x) {
       return '<tr><td><b>' + App.esc(x.nama) + '</b><div class="dim mono">' + App.esc(x.username || x.id) + '</div></td>' +
         '<td class="mono"><b>' + x.total + '</b></td><td class="mono hide-sm-col">' + x.kamera + '</td><td class="mono hide-sm-col">' + x.scanner + '</td>' +
         '<td class="mono hide-sm-col">' + x.manual + '</td><td class="mono hide-sm-col">' + x.otomatis + '</td><td class="mono">' + x.sesi + '</td>' +
@@ -398,6 +407,12 @@
     if ((b = e.target.closest('[data-edit]'))) koreksi(b.dataset.edit);
     else if ((b = e.target.closest('[data-del]'))) hapus(b.dataset.del);
     else if ((b = e.target.closest('[data-mark]'))) tandai(b.dataset.mark);
+    else if ((b = e.target.closest('[data-rk-more]'))) {
+      S.limit += RK_PAGE;
+      if (S.tab === 'sesi') renderSesi(S.last);
+      else if (S.tab === 'program') renderProgram(S.last);
+      else if (S.tab === 'jamaah') renderJamaah(S.last);
+    }
     else if ((b = e.target.closest('tr[data-pt-sesi]'))) bukaSesi(b.dataset.ptSesi);
   });
 
@@ -465,7 +480,7 @@
   /* ---------------- Event ---------------- */
   App.$$('.rk-tabs [data-rt]').forEach(function (b) {
     b.addEventListener('click', function () {
-      var dari = S.tab; S.tab = b.dataset.rt; S.tables = []; syncFilter();
+      var dari = S.tab; S.tab = b.dataset.rt; S.tables = []; S.limit = RK_PAGE; syncFilter();
       if ((dari === 'pertemuan') !== (S.tab === 'pertemuan') && (S.tab === 'pertemuan' || S.tab === 'sesi')) {
         if (S.tab === 'pertemuan') $('#rkSesi').value = '';
         loadSesiOptions().then(function () { if (S.tab === 'pertemuan' || (S.tab === 'sesi' && $('#rkSesi').value)) run(); });

@@ -31,14 +31,14 @@
   </div>
   <!-- Tampilan HP: daftar kartu (tabel disembunyikan di layar kecil) -->
   <div class="jm-cards" id="jmCards"></div>
-  <p class="dim" id="jmMore" style="margin:0"></p>
+  <div class="dim" id="jmMore" style="margin:10px 0 0;display:flex;align-items:center;gap:10px;flex-wrap:wrap"></div>
 </section>
 
 <script>
 (function () {
-  var LIMIT = 300;
+  var PAGE_SIZE = 50;
   var XLSX_URL = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';
-  var state = { rows: [], kelompok: [], fasilitator: [], prefix: 'MIM-' };
+  var state = { rows: [], kelompok: [], fasilitator: [], prefix: 'MIM-', shown: 50 };
   var $ = App.$;
 
   /* Kolom master jamaah — 18 kolom pertama sama persis dengan file "MASTER DATA JAMAAH" (sheet DATA MASTER JAMAAH);
@@ -91,6 +91,7 @@
         (d.desa || []).map(function (k) { return '<option>' + App.esc(k) + '</option>'; }).join('') +
         '<option value="__none">(Desa belum diisi)</option>';
       sel.value = cur;
+      state.shown = Math.max(PAGE_SIZE, state.shown);
       render();
     }).catch(function (e) { App.toast(e.message, 'err'); });
   }
@@ -133,7 +134,8 @@
       : aktif + ' aktif dari ' + state.rows.length + ' jamaah · ' + belumLengkap + ' belum lengkap · ditampilkan ' + list.length);
     Admin.setCount('jamaah', Admin.role === 'pendataan' ? belumLengkap : aktif, Admin.role === 'pendataan');
     var isAdmin = Admin.role === 'admin';
-    $('#jmBody').innerHTML = list.length ? list.slice(0, LIMIT).map(function (j) {
+    var tampil = list.slice(0, state.shown);
+    $('#jmBody').innerHTML = tampil.length ? tampil.map(function (j) {
       var on = j.status === 'Aktif';
       return '<tr class="jm-row" data-id="' + App.esc(j.id_jamaah) + '" title="Klik untuk melihat detail">' +
         '<td class="mono">' + App.esc(j.id_jamaah) + '</td>' +
@@ -153,7 +155,7 @@
         '</div></td></tr>';
     }).join('') : '<tr><td colspan="9" class="empty">Tidak ada jamaah yang cocok.</td></tr>';
     // Kartu untuk HP: foto, nama, ID · desa, data yang masih kurang, tombol Edit besar.
-    $('#jmCards').innerHTML = list.length ? list.slice(0, LIMIT).map(function (j) {
+    $('#jmCards').innerHTML = tampil.length ? tampil.map(function (j) {
       var miss = kurang(j), wil = [j.desa, j.rt ? 'RT ' + j.rt + (j.rw ? '/' + j.rw : '') : ''].filter(String).join(' · ');
       return '<div class="jm-card" data-id="' + App.esc(j.id_jamaah) + '">' +
         App.avatar((state.thumbs || {})[j.id_jamaah], j.nama, 52) +
@@ -166,7 +168,14 @@
         '<button class="btn primary jc-edit" data-act="edit" aria-label="Edit ' + App.esc(j.nama) + '"><i data-lucide="pencil"></i><span>Edit</span></button>' +
       '</div>';
     }).join('') : '<div class="glass card empty">Tidak ada jamaah yang cocok.</div>';
-    $('#jmMore').textContent = list.length > LIMIT ? 'Menampilkan ' + LIMIT + ' pertama. Persempit pencarian untuk melihat lainnya.' : '';
+    if (list.length > state.shown) {
+      var sisa = list.length - state.shown;
+      var tambah = Math.min(PAGE_SIZE, sisa);
+      $('#jmMore').innerHTML = '<span>Menampilkan <b>' + tampil.length + '</b> dari <b>' + list.length + '</b> jamaah.</span> ' +
+        '<button type="button" class="btn sm" data-more>Muat ' + tambah + ' lagi (sisa ' + sisa + ')</button>';
+    } else {
+      $('#jmMore').innerHTML = list.length > PAGE_SIZE ? '<span>Menampilkan semua <b>' + list.length + '</b> jamaah.</span>' : '';
+    }
     App.icons();
   }
 
@@ -612,9 +621,12 @@
   }
 
   /* ---------------- Event ---------------- */
-  var t;
-  $('#jmSearch').addEventListener('input', function () { clearTimeout(t); t = setTimeout(render, 150); });
-  ['#jmDesa', '#jmStatus', '#jmJk', '#jmLengkap'].forEach(function (s) { $(s).addEventListener('change', render); });
+  function resetAndRender() { state.shown = PAGE_SIZE; render(); }
+  $('#jmSearch').addEventListener('input', App.debounce(resetAndRender, 150));
+  ['#jmDesa', '#jmStatus', '#jmJk', '#jmLengkap'].forEach(function (s) { $(s).addEventListener('change', resetAndRender); });
+  $('#jmMore').addEventListener('click', function (e) {
+    if (e.target.closest('[data-more]')) { state.shown += PAGE_SIZE; render(); }
+  });
   $('#jmBody').addEventListener('click', function (e) {
     var tr = e.target.closest('tr[data-id]'); if (!tr) return;
     var rec = state.rows.filter(function (j) { return j.id_jamaah === tr.dataset.id; })[0];

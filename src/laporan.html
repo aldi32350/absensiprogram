@@ -46,11 +46,14 @@
   <div class="stats lr-stats" id="lrStats"></div>
 
   <div class="grid-3-1 lr-grid">
-    <div class="table-wrap">
-      <table class="table">
-        <thead><tr><th>Tanggal</th><th>Jamaah</th><th>Indikator</th><th>Keputusan</th><th class="hide-sm-col">Fasilitator</th><th class="hide-sm-col">Keterangan</th></tr></thead>
-        <tbody id="lrBody"><tr><td colspan="6" class="empty">Memuat…</td></tr></tbody>
-      </table>
+    <div style="min-width:0">
+      <div class="table-wrap">
+        <table class="table">
+          <thead><tr><th>Tanggal</th><th>Jamaah</th><th>Indikator</th><th>Keputusan</th><th class="hide-sm-col">Fasilitator</th><th class="hide-sm-col">Keterangan</th></tr></thead>
+          <tbody id="lrBody"><tr><td colspan="6" class="empty">Memuat…</td></tr></tbody>
+        </table>
+      </div>
+      <div class="dim" id="lrMore" style="margin-top:10px;display:flex;align-items:center;gap:10px;flex-wrap:wrap"></div>
     </div>
     <div class="card lr-pos">
       <div class="sec-title">Posisi jamaah saat ini</div>
@@ -371,8 +374,7 @@
     });
   }
 
-  var tl;
-  $('#lpSearch').addEventListener('input', function () { clearTimeout(tl); tl = setTimeout(renderLapor, 120); });
+  $('#lpSearch').addEventListener('input', App.debounce(renderLapor, 120));
   ['#lpKeputusan', '#lpIndikator'].forEach(function (id) { $(id).addEventListener('change', renderLapor); });
   $('#lpAbsenSeg').addEventListener('click', function (e) {
     var b = e.target.closest('[data-ab]'); if (!b) return;
@@ -404,9 +406,11 @@
   /* =====================================================================
    * ADMIN: rekap laporan fasilitator
    * ===================================================================== */
-  var R = { rows: [], posisi: [] };
+  var LR_PAGE = 50;
+  var R = { rows: [], posisi: [], shown: 50 };
 
   function loadRekap() {
+    R.shown = LR_PAGE;
     var opt = { id_fasilitator: $('#lrFasil').value, dari: $('#lrDari').value, sampai: $('#lrSampai').value };
     return App.api('rekapLaporanFasilitator', opt).then(function (d) {
       R.rows = d.rows; R.posisi = d.posisi;
@@ -435,7 +439,8 @@
       stat('Laporan', list.length, Object.keys(jamaahDilapor).length + ' jamaah') +
       stat('Lanjut', lanjut, list.length ? Math.round(lanjut / list.length * 100) + '% dari laporan' : '') +
       stat('Tetap', list.length - lanjut, '');
-    $('#lrBody').innerHTML = list.length ? list.slice(0, 500).map(function (l) {
+    var tampil = list.slice(0, R.shown);
+    $('#lrBody').innerHTML = tampil.length ? tampil.map(function (l) {
       return '<tr class="jm-row" data-id="' + esc(l.id_jamaah) + '" data-nm="' + esc(l.nama_jamaah) + '" title="Klik untuk riwayat">' +
         '<td class="mono">' + esc(App.tgl(l.tanggal)) + '</td>' +
         '<td><b>' + esc(l.nama_jamaah) + '</b><div class="dim mono">' + esc(l.id_jamaah) + '</div></td>' +
@@ -443,6 +448,13 @@
         '<td class="hide-sm-col">' + esc(l.nama_fasilitator) + '</td>' +
         '<td class="hide-sm-col">' + esc(l.keterangan || '–') + '</td></tr>';
     }).join('') : '<tr><td colspan="6" class="empty">Belum ada laporan pada filter ini.</td></tr>';
+    if (list.length > R.shown) {
+      var sisa = list.length - R.shown;
+      $('#lrMore').innerHTML = '<span>Menampilkan <b>' + tampil.length + '</b> dari <b>' + list.length + '</b> laporan.</span> ' +
+        '<button type="button" class="btn sm" data-lr-more>Muat ' + Math.min(LR_PAGE, sisa) + ' lagi (sisa ' + sisa + ')</button>';
+    } else {
+      $('#lrMore').innerHTML = list.length > LR_PAGE ? '<span>Menampilkan semua <b>' + list.length + '</b> laporan.</span>' : '';
+    }
     // Sebaran posisi indikator terkini
     var cnt = {}; R.posisi.forEach(function (p) { var key = p.indikator || '__belum'; cnt[key] = (cnt[key] || 0) + 1; });
     var max = Math.max.apply(null, [1].concat(Object.keys(cnt).map(function (x) { return cnt[x]; })));
@@ -455,10 +467,13 @@
     App.icons();
   }
 
+  function resetRekapAndRender() { R.shown = LR_PAGE; renderRekap(); }
   ['#lrFasil', '#lrDari', '#lrSampai'].forEach(function (s) { $(s).addEventListener('change', loadRekap); });
-  ['#lrKeputusan', '#lrIndikator'].forEach(function (s) { $(s).addEventListener('change', renderRekap); });
-  var tr;
-  $('#lrSearch').addEventListener('input', function () { clearTimeout(tr); tr = setTimeout(renderRekap, 120); });
+  ['#lrKeputusan', '#lrIndikator'].forEach(function (s) { $(s).addEventListener('change', resetRekapAndRender); });
+  $('#lrSearch').addEventListener('input', App.debounce(resetRekapAndRender, 120));
+  $('#lrMore').addEventListener('click', function (e) {
+    if (e.target.closest('[data-lr-more]')) { R.shown += LR_PAGE; renderRekap(); }
+  });
   $('#lrBody').addEventListener('click', function (e) {
     var row = e.target.closest('tr[data-id]'); if (!row) return;
     App.loading(true);
