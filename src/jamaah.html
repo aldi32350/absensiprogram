@@ -3,10 +3,17 @@
   <div class="toolbar">
     <div class="input-wrap search">
       <i data-lucide="search"></i>
-      <input class="input" id="jmSearch" type="search" placeholder="Cari nama, panggilan, ID, desa, HP…" autocomplete="off">
+      <input class="input" id="jmSearch" type="search" placeholder="Cari nama, bin/binti, ID, desa, HP…" autocomplete="off">
     </div>
     <select class="input" id="jmDesa"><option value="">Semua desa</option></select>
     <select class="input" id="jmJk"><option value="">Ikhwan &amp; Akhwat</option><option value="L">Ikhwan</option><option value="P">Akhwat</option></select>
+    <select class="input" id="jmKriteria">
+      <option value="">Semua kriteria</option>
+      <option value="Ibu-ibu">Ibu-ibu</option>
+      <option value="Bapak-bapak">Bapak-bapak</option>
+      <option value="Anak-anak">Anak-anak</option>
+      <option value="__none">(Kriteria belum diisi)</option>
+    </select>
     <select class="input" id="jmStatus">
       <option value="Aktif">Aktif</option>
       <option value="Nonaktif">Nonaktif</option>
@@ -64,7 +71,9 @@
     { k: 'alamat', l: 'Alamat Asli', ket: 'Alamat lengkap / sesuai KTP.', alias: ['alamat asli', 'alamat'] },
     { k: 'catatan', l: 'Catatan', ket: 'Catatan bebas.', alias: ['catatan', 'keterangan', 'ket'] },
     { k: 'kelompok', l: 'Fasilitator', ket: 'Nama fasilitator pendamping (opsional, mis. Khansa & Silma). Nama baru otomatis masuk menu Fasilitator.', alias: ['fasilitator', 'kelompok', 'halaqah', 'kelompok halaqah', 'grup'] },
-    { k: 'tanggal_daftar', l: 'Tanggal Daftar', text: 1, ket: 'Format dd/mm/yyyy. Kosong = tanggal import.', alias: ['tanggal daftar', 'tgl daftar'] }
+    { k: 'tanggal_daftar', l: 'Tanggal Daftar', text: 1, ket: 'Format dd/mm/yyyy. Kosong = tanggal import.', alias: ['tanggal daftar', 'tgl daftar'] },
+    { k: 'kriteria', l: 'Kriteria', ket: 'Ibu-ibu, Bapak-bapak, atau Anak-anak (opsional).', alias: ['kriteria', 'kategori', 'golongan'] },
+    { k: 'kode_unik', l: 'Kode Unik (Bin/Binti)', text: 1, ket: 'Identitas bin/binti atau kode pembeda keluarga (opsional, mis. bin Ahmad).', alias: ['kode unik bin binti', 'kode unik', 'code unik', 'bin binti', 'bin', 'binti'] }
   ];
 
   /* ---------------- Util ---------------- */
@@ -111,7 +120,7 @@
   }
 
   function filtered() {
-    var q = App.norm($('#jmSearch').value), k = $('#jmDesa').value, st = $('#jmStatus').value, jk = $('#jmJk').value, lk = $('#jmLengkap').value;
+    var q = App.norm($('#jmSearch').value), k = $('#jmDesa').value, st = $('#jmStatus').value, jk = $('#jmJk').value, kr = $('#jmKriteria').value, lk = $('#jmLengkap').value;
     return state.rows.filter(function (j) {
       if (lk === 'belum' && !kurang(j).length) return false;
       if (lk === 'foto' && (state.thumbs || {})[j.id_jamaah]) return false;
@@ -119,7 +128,8 @@
       if (k === '__none' ? j.desa : (k && j.desa !== k)) return false;
       if (st && j.status !== st) return false;
       if (jk && j.jenis_kelamin !== jk) return false;
-      if (q && App.norm([j.nama, j.nama_panggilan, j.id_jamaah, j.no_hp, j.desa].join(' ')).indexOf(q) === -1) return false;
+      if (kr === '__none' ? j.kriteria : (kr && j.kriteria !== kr)) return false;
+      if (q && App.norm([j.nama, j.nama_panggilan, j.kode_unik, j.id_jamaah, j.no_hp, j.desa].join(' ')).indexOf(q) === -1) return false;
       return true;
     }).sort(function (a, b) { return a.id_jamaah.localeCompare(b.id_jamaah, 'id', { numeric: true }); });
   }
@@ -140,8 +150,8 @@
       return '<tr class="jm-row" data-id="' + App.esc(j.id_jamaah) + '" title="Klik untuk melihat detail">' +
         '<td class="mono">' + App.esc(j.id_jamaah) + '</td>' +
         '<td><div class="jm-name">' + App.avatar((state.thumbs || {})[j.id_jamaah], j.nama, 36) + '<div><b>' + App.esc(j.nama) + '</b>' +
-          (j.nama_panggilan && j.nama_panggilan !== j.nama ? '<div class="dim">' + App.esc(j.nama_panggilan) + '</div>' : '') + '</div></div></td>' +
-        '<td class="hide-sm-col">' + App.esc(jkLabel(j.jenis_kelamin) || '–') + '</td>' +
+          (j.kode_unik ? '<div class="dim">' + App.esc(j.kode_unik) + '</div>' : (j.nama_panggilan && j.nama_panggilan !== j.nama ? '<div class="dim">' + App.esc(j.nama_panggilan) + '</div>' : '')) + '</div></div></td>' +
+        '<td class="hide-sm-col">' + App.esc(jkLabel(j.jenis_kelamin) || '–') + (j.kriteria ? '<div class="dim">' + App.esc(j.kriteria) + '</div>' : '') + '</td>' +
         '<td class="hide-sm-col mono">' + App.esc(usia(j.tanggal_lahir)) + '</td>' +
         '<td>' + App.esc(j.desa || '–') + (j.rt ? '<div class="dim">RT ' + App.esc(j.rt) + (j.rw ? '/RW ' + App.esc(j.rw) : '') + '</div>' : '') + '</td>' +
         '<td class="hide-sm-col mono">' + App.esc(j.no_hp || '–') + '</td>' +
@@ -159,8 +169,8 @@
       var miss = kurang(j), wil = [j.desa, j.rt ? 'RT ' + j.rt + (j.rw ? '/' + j.rw : '') : ''].filter(String).join(' · ');
       return '<div class="jm-card" data-id="' + App.esc(j.id_jamaah) + '">' +
         App.avatar((state.thumbs || {})[j.id_jamaah], j.nama, 52) +
-        '<div class="jc-main"><div class="jc-name">' + App.esc(j.nama) + '</div>' +
-          '<div class="jc-sub"><span class="mono">' + App.esc(j.id_jamaah) + '</span>' + (wil ? ' · ' + App.esc(wil) : '') +
+        '<div class="jc-main"><div class="jc-name">' + App.esc(j.nama) + (j.kode_unik ? ' <small class="dim" style="font-weight:400">(' + App.esc(j.kode_unik) + ')</small>' : '') + '</div>' +
+          '<div class="jc-sub"><span class="mono">' + App.esc(j.id_jamaah) + '</span>' + (j.kriteria ? ' · ' + App.esc(j.kriteria) : '') + (wil ? ' · ' + App.esc(wil) : '') +
             (j.status !== 'Aktif' ? ' · <b>' + App.esc(j.status) + '</b>' : '') + '</div>' +
           (miss.length ? '<div class="jc-miss"><i data-lucide="alert-circle"></i> Kurang: ' + App.esc(miss.join(', ')) + '</div>'
                        : '<div class="jc-ok"><i data-lucide="check-circle-2"></i> Data lengkap</div>') +
@@ -195,6 +205,9 @@
       f('nama_panggilan', 'Nama panggilan') +
       '<label class="field"><span>Jenis kelamin *</span><select class="input" name="jenis_kelamin" required>' +
         '<option value="">— pilih —</option><option value="L">Ikhwan</option><option value="P">Akhwat</option></select></label>' +
+      '<label class="field"><span>Kriteria</span><select class="input" name="kriteria">' +
+        '<option value="">— pilih —</option><option value="Ibu-ibu">Ibu-ibu</option><option value="Bapak-bapak">Bapak-bapak</option><option value="Anak-anak">Anak-anak</option></select></label>' +
+      f('kode_unik', 'Kode Unik (Bin / Binti)', 'maxlength="60" placeholder="mis. bin Ahmad / binti Siti"') +
       f('tanggal_lahir', 'Tanggal lahir', 'type="date"') +
       f('pekerjaan', 'Pekerjaan', 'list="jmPekerjaanList"') +
       '<div class="full sec-title">Kontak &amp; alamat</div>' +
@@ -268,6 +281,21 @@
         }
         // tandai isian penting yang masih kosong
         if (isEdit) KL.forEach(function (f) { var el = form.querySelector('[name="' + f.k + '"]'); if (el && !String(el.value).trim()) el.classList.add('need'); });
+        // Auto-saran kriteria berdasarkan JK & usia bila belum diisi manual
+        var kriteriaManual = !!(rec && rec.kriteria);
+        if (form.kriteria) {
+          form.kriteria.addEventListener('change', function () { kriteriaManual = !!form.kriteria.value; });
+          function saranKriteria() {
+            if (kriteriaManual) return;
+            var u = usia(form.tanggal_lahir ? form.tanggal_lahir.value : '');
+            var jk = form.jenis_kelamin ? form.jenis_kelamin.value : '';
+            if (u !== '' && u < 17) form.kriteria.value = 'Anak-anak';
+            else if (jk === 'P') form.kriteria.value = 'Ibu-ibu';
+            else if (jk === 'L') form.kriteria.value = 'Bapak-bapak';
+          }
+          if (form.jenis_kelamin) form.jenis_kelamin.addEventListener('change', saranKriteria);
+          if (form.tanggal_lahir) form.tanggal_lahir.addEventListener('change', saranKriteria);
+        }
       },
       onSubmit: function (v) {
         var phone = v.no_hp.replace(/[\s\-().]/g, '');
@@ -308,6 +336,7 @@
         '<h2 style="margin:4px 0 12px">' + esc(j.nama) + '</h2>' +
         '<div class="pf-grid">' +
           row('Nama panggilan', esc(j.nama_panggilan)) + row('Jenis kelamin', jkLabel(j.jenis_kelamin)) +
+          row('Kriteria', esc(j.kriteria)) + row('Kode Unik (Bin/Binti)', esc(j.kode_unik)) +
           row('Tanggal lahir · usia', j.tanggal_lahir ? esc(App.tgl(j.tanggal_lahir)) + (u !== '' ? ' · ' + u + ' th' : '') : '') + row('Pekerjaan', esc(j.pekerjaan)) +
           row('No HP', hp, true) + row('Alamat asli', esc(j.alamat), true) +
           row('Desa · wilayah', [j.desa, rtrw, j.kecamatan, j.kota, j.provinsi].filter(String).map(esc).join(', '), true) +
@@ -623,7 +652,7 @@
   /* ---------------- Event ---------------- */
   function resetAndRender() { state.shown = PAGE_SIZE; render(); }
   $('#jmSearch').addEventListener('input', App.debounce(resetAndRender, 150));
-  ['#jmDesa', '#jmStatus', '#jmJk', '#jmLengkap'].forEach(function (s) { $(s).addEventListener('change', resetAndRender); });
+  ['#jmDesa', '#jmStatus', '#jmJk', '#jmKriteria', '#jmLengkap'].forEach(function (s) { $(s).addEventListener('change', resetAndRender); });
   $('#jmMore').addEventListener('click', function (e) {
     if (e.target.closest('[data-more]')) { state.shown += PAGE_SIZE; render(); }
   });

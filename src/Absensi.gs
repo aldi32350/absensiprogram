@@ -81,7 +81,7 @@ function getSesiData(token, idSesi) {
       jamaah: aktif.map(function (j) {
         return [j.id_jamaah, j.nama, j.desa, j.jenis_kelamin, j.nama_panggilan,
                 j.tanggal_lahir, j.pekerjaan, j.no_hp, j.rt, j.rw, j.kecamatan, j.kota, j.provinsi,
-                j.no_kk, j.alamat, j.catatan, j.kelompok, j.tanggal_daftar];
+                j.no_kk, j.alamat, j.catatan, j.kelompok, j.tanggal_daftar, j.kriteria || '', j.kode_unik || ''];
       }),
       peserta: pesertaProgram_(p, jamaahRows).map(function (j) { return j.id_jamaah; }),
       records: sesiRecords_(idSesi),
@@ -124,7 +124,8 @@ function daftarJamaahPetugas(token, idSesi, data, tandaiHadir) {
       nama: data.nama, nama_panggilan: data.nama_panggilan, jenis_kelamin: data.jenis_kelamin,
       tanggal_lahir: data.tanggal_lahir, pekerjaan: data.pekerjaan, no_hp: data.no_hp, desa: data.desa,
       rt: data.rt, rw: data.rw, kecamatan: data.kecamatan, kota: data.kota, provinsi: data.provinsi,
-      no_kk: data.no_kk, alamat: data.alamat, catatan: data.catatan, kelompok: data.kelompok, status: 'Aktif'
+      no_kk: data.no_kk, alamat: data.alamat, catatan: data.catatan, kelompok: data.kelompok,
+      kriteria: data.kriteria, kode_unik: data.kode_unik, status: 'Aktif'
     }, false);
     if (rec.kelompok && namaFasilitatorList_().indexOf(rec.kelompok) === -1) rec.kelompok = '';
     return withLock_(function () {
@@ -150,7 +151,7 @@ function daftarJamaahPetugas(token, idSesi, data, tandaiHadir) {
       return {
         jamaah: [rec.id_jamaah, rec.nama, rec.desa, rec.jenis_kelamin, rec.nama_panggilan, rec.tanggal_lahir, rec.pekerjaan,
                  rec.no_hp, rec.rt, rec.rw, rec.kecamatan, rec.kota, rec.provinsi, rec.no_kk, rec.alamat, rec.catatan,
-                 rec.kelompok, rec.tanggal_daftar],
+                 rec.kelompok, rec.tanggal_daftar, rec.kriteria || '', rec.kode_unik || ''],
         peserta: pesertaProgram_(p, [rec]).length > 0,
         hadir: hadir ? { status: 'Hadir', waktu: hadir.waktu_scan, metode: 'Manual' } : null
       };

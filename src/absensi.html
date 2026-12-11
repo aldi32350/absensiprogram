@@ -252,7 +252,8 @@
         id: j[0], nama: j[1], kelompok: j[2], desa: j[2] || '', jk: j[3], panggilan: j[4] || '',
         tanggal_lahir: j[5] || '', pekerjaan: j[6] || '', no_hp: j[7] || '', rt: j[8] || '', rw: j[9] || '',
         kecamatan: j[10] || '', kota: j[11] || '', provinsi: j[12] || '', no_kk: j[13] || '', alamat: j[14] || '',
-        catatan: j[15] || '', fasilitator: j[16] || '', tanggal_daftar: j[17] || ''
+        catatan: j[15] || '', fasilitator: j[16] || '', tanggal_daftar: j[17] || '',
+        kriteria: j[18] || '', kode_unik: j[19] || ''
       };
     });
     S.peserta = {};
@@ -673,6 +674,7 @@
     var wilayah = [j.desa, rtrw, j.kecamatan, j.kota, j.provinsi].filter(String).map(esc).join(', ');
     return '<div class="pf-grid">' +
       row('Nama panggilan', esc(j.panggilan)) + row('Jenis kelamin', jkTxt) +
+      row('Kriteria', esc(j.kriteria)) + row('Kode Unik (Bin/Binti)', esc(j.kode_unik)) +
       row('Tanggal lahir · usia', lahir) + row('Pekerjaan', esc(j.pekerjaan)) +
       row('No HP', hp, true) +
       row('Alamat asli', esc(j.alamat), true) +
@@ -703,7 +705,7 @@
       var term = App.norm(q.value);
       if (term.length < 2) { body.innerHTML = '<p class="muted" style="text-align:center;margin-top:24px">Ketik minimal 2 huruf nama jamaah.</p>'; return; }
       var res = Object.keys(S.jamaah).map(function (id) { return S.jamaah[id]; }).filter(function (j) {
-        return App.norm(j.nama).indexOf(term) !== -1 || App.norm(j.panggilan).indexOf(term) !== -1 || j.id.toLowerCase().indexOf(term) !== -1;
+        return App.norm(j.nama).indexOf(term) !== -1 || App.norm(j.panggilan).indexOf(term) !== -1 || App.norm(j.kode_unik).indexOf(term) !== -1 || j.id.toLowerCase().indexOf(term) !== -1;
       }).sort(function (a, b) {
         var pa = S.peserta[a.id] ? 0 : 1, pb = S.peserta[b.id] ? 0 : 1;
         var sa = App.norm(a.nama).indexOf(term) === 0 ? 0 : 1, sb = App.norm(b.nama).indexOf(term) === 0 ? 0 : 1;
@@ -711,8 +713,8 @@
       }).slice(0, 30);
       body.innerHTML = res.length ? res.map(function (j) {
         var r = S.records[j.id];
-        return '<button class="ac-item" data-pick="' + App.esc(j.id) + '">' + App.avatar((S.thumbs || {})[j.id], j.nama, 44) + '<div class="grow"><b>' + App.esc(j.nama) + '</b><small>' +
-          App.esc(j.kelompok || '-') + (S.peserta[j.id] ? '' : ' · bukan peserta') + '</small></div>' +
+        return '<button class="ac-item" data-pick="' + App.esc(j.id) + '">' + App.avatar((S.thumbs || {})[j.id], j.nama, 44) + '<div class="grow"><b>' + App.esc(j.nama) + (j.kode_unik ? ' <small style="font-weight:400">(' + App.esc(j.kode_unik) + ')</small>' : '') + '</b><small>' +
+          App.esc(j.kelompok || '-') + (j.kriteria ? ' · ' + App.esc(j.kriteria) : '') + (S.peserta[j.id] ? '' : ' · bukan peserta') + '</small></div>' +
           (r ? App.statusBadge(r.status) : '<i data-lucide="chevron-right"></i>') + '</button>';
       }).join('') : '<div style="text-align:center;margin-top:24px"><p class="muted">Nama tidak ditemukan.</p>' +
         '<button class="btn primary lg" data-daftar><i data-lucide="user-plus"></i> Daftarkan sebagai jamaah baru</button></div>';
@@ -830,6 +832,9 @@
             '<small data-gfinfo>Otomatis dikecilkan ke WebP.</small></div></div>') +
         section('diri', 'id-card', 'Data Diri',
           inp('nama_panggilan', 'Nama Panggilan', ' autocapitalize="words"') +
+          '<label class="df-field"><span>Kriteria</span><select class="df-input" name="kriteria">' +
+            '<option value="">— Pilih —</option><option value="Ibu-ibu">Ibu-ibu</option><option value="Bapak-bapak">Bapak-bapak</option><option value="Anak-anak">Anak-anak</option></select></label>' +
+          inp('kode_unik', 'Kode Unik (Bin / Binti)', ' maxlength="60"', '', 'mis. bin Ahmad / binti Siti') +
           '<div class="df-grid">' + inp('tanggal_lahir', 'Tanggal Lahir', ' type="date"') +
           inp('pekerjaan', 'Pekerjaan', ' list="gfPekerjaan"', '', 'mis. Pelajar') + '</div>') +
         section('alamat', 'map-pin', 'Kontak & Alamat',
@@ -913,7 +918,8 @@
       var v = App.formValues(form);
       var data = { nama: v.nama, nama_panggilan: v.nama_panggilan, jenis_kelamin: v.jenis_kelamin, tanggal_lahir: v.tanggal_lahir,
         pekerjaan: v.pekerjaan, no_hp: v.no_hp, desa: v.desa, rt: v.rt, rw: v.rw, kecamatan: v.kecamatan, kota: v.kota,
-        provinsi: v.provinsi, no_kk: v.no_kk, alamat: v.alamat, kelompok: v.kelompok || '', catatan: v.catatan };
+        provinsi: v.provinsi, no_kk: v.no_kk, alamat: v.alamat, kelompok: v.kelompok || '',
+        kriteria: v.kriteria || '', kode_unik: v.kode_unik || '', catatan: v.catatan };
       App.confirm('Simpan pendaftaran?', v.nama + ' akan didaftarkan sebagai jamaah baru' + (v.hadir ? ' dan langsung dicatat HADIR.' : '.')).then(function (yes) {
         if (!yes) return;
         var btn = form.querySelector('.df-submit');

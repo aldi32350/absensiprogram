@@ -148,7 +148,7 @@
     var p = [];
     if (tutup.length) {
       p.push('Dari <b>' + tutup.length + ' sesi yang sudah ditutup</b>, rata-rata <b>' + k.rataHadir + ' jamaah</b> hadir setiap sesi ' +
-        '(± ' + Math.round(k.rataAnak) + ' anak/remaja dan ' + Math.round(k.rataDewasa) + ' ibu/dewasa).');
+        '(± ' + Math.round(k.rataIbu || 0) + ' ibu-ibu, ' + Math.round(k.rataBapak || 0) + ' bapak-bapak, dan ' + Math.round(k.rataAnak || 0) + ' anak-anak).');
       if (tutup.length > 1) {
         var akhir = tutup[tutup.length - 1], sblm = tutup[tutup.length - 2], selisih = akhir.total - sblm.total;
         p.push('Paling ramai <b>' + namaSesi(maxR) + '</b> (' + maxR.total + ' orang), paling sepi <b>' + namaSesi(minR) + '</b> (' + minR.total + ' orang). ' +
@@ -172,18 +172,18 @@
         '<td><b>' + r.hari + ', ' + App.tgl(r.tanggal) + '</b>' + tag +
           '<div class="dim" style="font-size:12px">' + App.esc(r.jam ? 'Mulai ' + r.jam : '') + (r.berlangsung ? '' : ' · ditutup') + '</div></td>' +
         '<td><div class="pt-total"><b>' + r.total + '</b><span class="pt-bar"><i style="width:' + (maxT ? r.total / maxT * 100 : 0) + '%"></i></span></div></td>' +
-        '<td class="num">' + r.anak + '</td><td class="num">' + r.dewasa + '</td>' +
+        '<td class="num">' + (r.ibu || 0) + '</td><td class="num">' + (r.bapak || 0) + '</td><td class="num">' + (r.anak || 0) + '</td>' +
         '<td class="pt-komp"><span class="pt-split" title="Anak ' + r.anak + ' · Dewasa ' + r.dewasa + '"><i class="a" style="width:' + a + '%"></i><i class="w" style="width:' + w + '%"></i></span></td>' +
         '<td class="num">' + r.barcode + ' <small class="dim">(' + r.pctBarcode + '%)</small></td>' +
         '<td class="num">' + (r.tanpaBarcode ? '<b class="warn">' + r.tanpaBarcode + '</b>' : '0') + '</td>' +
         '<td class="num">' + r.kelompok + '</td></tr>';
     }).join('');
-    var sum = { total: 0, anak: 0, dewasa: 0, barcode: 0, tanpa: 0, kel: 0, tanpa0: 0 };
+    var sum = { total: 0, ibu: 0, bapak: 0, anak: 0, dewasa: 0, barcode: 0, tanpa: 0, kel: 0, tanpa0: 0 };
     rows.forEach(function (r) { sum.tanpa0 += r.tanpaKategori; });
-    tutup.forEach(function (r) { sum.total += r.total; sum.anak += r.anak; sum.dewasa += r.dewasa; sum.barcode += r.barcode; sum.tanpa += r.tanpaBarcode; sum.kel += r.kelompok; });
+    tutup.forEach(function (r) { sum.total += r.total; sum.ibu += (r.ibu || 0); sum.bapak += (r.bapak || 0); sum.anak += r.anak; sum.dewasa += r.dewasa; sum.barcode += r.barcode; sum.tanpa += r.tanpaBarcode; sum.kel += r.kelompok; });
     function rata(x) { return tutup.length ? Math.round(x / tutup.length * 10) / 10 : 0; }
-    var foot = tutup.length > 1 ? '<tr class="pt-foot"><td>Rata-rata sesi ditutup</td><td><b>' + rata(sum.total) + '</b></td><td class="num">' + rata(sum.anak) + '</td>' +
-      '<td class="num">' + rata(sum.dewasa) + '</td><td class="pt-komp"></td><td class="num">' + rata(sum.barcode) + '</td><td class="num">' + rata(sum.tanpa) + '</td><td class="num">' + rata(sum.kel) + '</td></tr>' : '';
+    var foot = tutup.length > 1 ? '<tr class="pt-foot"><td>Rata-rata sesi ditutup</td><td><b>' + rata(sum.total) + '</b></td><td class="num">' + rata(sum.ibu) + '</td><td class="num">' + rata(sum.bapak) + '</td><td class="num">' + rata(sum.anak) + '</td>' +
+      '<td class="pt-komp"></td><td class="num">' + rata(sum.barcode) + '</td><td class="num">' + rata(sum.tanpa) + '</td><td class="num">' + rata(sum.kel) + '</td></tr>' : '';
 
     $('#rkOut').innerHTML = insight +
       '<div class="pt-sec">Keaktifan jamaah</div>' +
@@ -197,24 +197,24 @@
       '<div class="pt-sec">Sesi</div>' +
       '<div class="pt-kpis k4">' +
         kpiTile('Jumlah sesi', rows.length, k.ditutup + ' ditutup' + (k.berlangsung ? ' · ' + k.berlangsung + ' berlangsung' : ''), '') +
-        kpiTile('Rata-rata hadir / sesi', k.rataHadir, Math.round(k.rataAnak) + ' anak · ' + Math.round(k.rataDewasa) + ' ibu/dewasa', '') +
+        kpiTile('Rata-rata hadir / sesi', k.rataHadir, Math.round(k.rataIbu || 0) + ' ibu · ' + Math.round(k.rataBapak || 0) + ' bpk · ' + Math.round(k.rataAnak || 0) + ' anak', '') +
         kpiTile('Rata-rata pakai barcode', k.rataBarcode, 'dari ' + k.rataHadir + ' jamaah hadir (' + k.pctBarcode + '%)', '') +
         kpiTile('Rata-rata kelompok hadir', k.rataKelompok, 'kelompok / kelas per sesi', '') +
       '</div>' +
       '<div class="card panel"><div class="panel-head"><h2>Kehadiran per sesi</h2><span class="dim">klik baris untuk melihat siapa saja yang hadir</span></div>' +
         '<div class="table-wrap" style="box-shadow:none;border-radius:12px"><table class="table pt-table"><thead><tr>' +
-          '<th>Sesi</th><th>Total hadir</th><th class="num">Anak &amp; remaja</th><th class="num">Ibu &amp; dewasa</th>' +
+          '<th>Sesi</th><th>Total hadir</th><th class="num">Ibu-ibu</th><th class="num">Bapak-bapak</th><th class="num">Anak-anak</th>' +
           '<th class="pt-komp">Komposisi</th><th class="num">Pakai barcode</th><th class="num">Tanpa barcode</th><th class="num">Kelompok hadir</th>' +
         '</tr></thead><tbody>' + body + foot + '</tbody></table></div>' +
-        '<p class="dim pt-legend"><span class="pt-dot a"></span> Anak &amp; remaja <span class="pt-dot w"></span> Ibu &amp; dewasa · kategori dari kelas fasilitator (atau usia bila belum punya kelas)' +
+        '<p class="dim pt-legend"><span class="pt-dot a"></span> Anak-anak <span class="pt-dot w"></span> Ibu-ibu &amp; Bapak-bapak · dari Kriteria jamaah (fallback kelas/usia bila kosong)' +
           (sum.tanpa0 ? ' · ' + sum.tanpa0 + ' kehadiran dari jamaah tanpa kelas &amp; tanggal lahir belum masuk kategori' : '') +
           (jalan.length ? ' · rata-rata dihitung dari sesi yang sudah ditutup' : '') + '</p>' +
       '</div>';
 
     S.tables = [
-      { name: 'Per Sesi', headers: ['Tanggal', 'Hari', 'Jam Mulai', 'Status', 'Total Hadir', 'Anak & Remaja', 'Ibu & Dewasa', 'Pakai Barcode', 'Tanpa Barcode', 'Kelompok Hadir'],
-        rows: rows.map(function (r) { return [tglPendek(r.tanggal), r.hari, r.jam, r.berlangsung ? 'Berlangsung' : 'Ditutup', r.total, r.anak, r.dewasa, r.barcode, r.tanpaBarcode, r.kelompok]; })
-          .concat(tutup.length > 1 ? [['Rata-rata sesi ditutup', '', '', '', rata(sum.total), rata(sum.anak), rata(sum.dewasa), rata(sum.barcode), rata(sum.tanpa), rata(sum.kel)]] : []) },
+      { name: 'Per Sesi', headers: ['Tanggal', 'Hari', 'Jam Mulai', 'Status', 'Total Hadir', 'Ibu-ibu', 'Bapak-bapak', 'Anak-anak', 'Pakai Barcode', 'Tanpa Barcode', 'Kelompok Hadir'],
+        rows: rows.map(function (r) { return [tglPendek(r.tanggal), r.hari, r.jam, r.berlangsung ? 'Berlangsung' : 'Ditutup', r.total, r.ibu || 0, r.bapak || 0, r.anak || 0, r.barcode, r.tanpaBarcode, r.kelompok]; })
+          .concat(tutup.length > 1 ? [['Rata-rata sesi ditutup', '', '', '', rata(sum.total), rata(sum.ibu), rata(sum.bapak), rata(sum.anak), rata(sum.barcode), rata(sum.tanpa), rata(sum.kel)]] : []) },
       { name: 'Keaktifan Jamaah', headers: ['No Jamaah', 'Nama', 'Kelompok / Desa', 'Jumlah Hadir', 'Kategori'],
         rows: [].concat(
           k.daftar.aktif.map(function (x) { return x.concat(['Aktif']); }),

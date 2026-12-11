@@ -16,7 +16,7 @@ var SCHEMA = {
   // 2 kolom terakhir milik aplikasi: Fasilitator (kelompok, opsional) & Tanggal Daftar.
   DATA_JAMAAH: ['id_jamaah', 'nama', 'nama_panggilan', 'jenis_kelamin', 'tanggal_lahir', 'usia', 'pekerjaan', 'no_hp',
                 'desa', 'rt', 'rw', 'kecamatan', 'kota', 'provinsi', 'no_kk', 'status', 'alamat', 'catatan',
-                'kelompok', 'tanggal_daftar'],
+                'kelompok', 'tanggal_daftar', 'kriteria', 'kode_unik'],
   // kelompok_peserta: daftar fasilitator/kelompok yang ikut program (pisah koma). Kosong = semua jamaah aktif.
   PROGRAM:     ['id_program', 'nama_program', 'deskripsi', 'jadwal', 'kelompok_peserta', 'status'],
   SESI:        ['id_sesi', 'id_program', 'tanggal', 'jam_mulai', 'keterangan', 'status'],
@@ -55,7 +55,7 @@ var COLUMN_LABELS = {
     tanggal_lahir: 'Tanggal Lahir', usia: 'Usia', pekerjaan: 'Pekerjaan', no_hp: 'No HP',
     desa: 'Desa / Kampung', rt: 'RT', rw: 'RW', kecamatan: 'Kecamatan', kota: 'Kota / Kabupaten', provinsi: 'Provinsi',
     kelompok: 'Fasilitator', no_kk: 'Kartu Keluarga', status: 'Status', alamat: 'Alamat Asli', catatan: 'Catatan',
-    tanggal_daftar: 'Tanggal Daftar'
+    tanggal_daftar: 'Tanggal Daftar', kriteria: 'Kriteria', kode_unik: 'Kode Unik (Bin/Binti)'
   }
 };
 /** Nama lama sheet (versi sebelumnya) — otomatis di-rename & dikonversi. */
@@ -68,7 +68,9 @@ function headerRow_(name) {
 }
 /** Cocokkan judul kolom apa pun (label, nama field, atau alias) ke nama field. */
 var HEADER_ALIASES = { kelompok: ['fasilitator', 'kelompok', 'halaqah'],
-  desa: ['desa kampung', 'desa'], kota: ['kota kabupaten', 'kota'], no_kk: ['kartu keluarga', 'no kk'], alamat: ['alamat asli', 'alamat'] };
+  desa: ['desa kampung', 'desa'], kota: ['kota kabupaten', 'kota'], no_kk: ['kartu keluarga', 'no kk'], alamat: ['alamat asli', 'alamat'],
+  kriteria: ['kriteria', 'kategori', 'golongan', 'kelompok usia'],
+  kode_unik: ['kode unik bin binti', 'kode unik', 'code unik', 'bin binti', 'bin', 'binti', 'orang tua', 'nama ayah'] };
 function headerKey_(name, h) {
   var n = String(h || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
   if (!n) return null;

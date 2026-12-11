@@ -4,9 +4,10 @@
  */
 
 var STATUS_JAMAAH = ['Aktif', 'Nonaktif'];
+var KRITERIA_JAMAAH = ['Ibu-ibu', 'Bapak-bapak', 'Anak-anak'];
 var JAMAAH_FIELDS = ['nama', 'nama_panggilan', 'jenis_kelamin', 'tanggal_lahir', 'pekerjaan', 'no_hp',
                      'desa', 'rt', 'rw', 'kecamatan', 'kota', 'provinsi', 'kelompok', 'no_kk', 'alamat',
-                     'tanggal_daftar', 'status', 'catatan'];
+                     'tanggal_daftar', 'status', 'catatan', 'kriteria', 'kode_unik'];
 
 /** ID jamaah = isi barcode. Huruf besar/angka/tanda minus, 4–20 karakter (mis. MIM-0001). */
 function isJamaahId_(id) { return /^[A-Z0-9][A-Z0-9\-]{3,19}$/.test(String(id || '')); }
@@ -257,10 +258,13 @@ function normalizeJamaah_(d, lenient, warn) {
   rec.tanggal_daftar = normalizeDate_(d.tanggal_daftar);
   rec.rt = clean_(d.rt).replace(/^0+(?=\d)/, '');
   rec.rw = clean_(d.rw).replace(/^0+(?=\d)/, '');
+  rec.kriteria = normalizeKriteria_(d.kriteria);
+  rec.kode_unik = clean_(d.kode_unik).replace(/\s+/g, ' ').substring(0, 60);
 
   if (!rec.nama) throw new Error('Nama lengkap wajib diisi');
   if (rec.nama.length > 100) throw new Error('Nama terlalu panjang');
   if (clean_(d.jenis_kelamin) && !rec.jenis_kelamin) fail('Jenis kelamin "' + clean_(d.jenis_kelamin) + '" tidak dikenal (pakai Ikhwan/Akhwat)');
+  if (clean_(d.kriteria) && !rec.kriteria) fail('Kriteria "' + clean_(d.kriteria) + '" tidak dikenal (pakai Ibu-ibu / Bapak-bapak / Anak-anak)');
   if (!rec.jenis_kelamin && !lenient) throw new Error('Jenis kelamin wajib diisi');
   if (!rec.jenis_kelamin && lenient) warn('Jenis kelamin kosong');
   if (rec.no_hp && !/^(\+62|62|0)8\d{7,12}$/.test(rec.no_hp)) fail('Format no HP tidak valid: ' + rec.no_hp);
@@ -283,6 +287,16 @@ function normalizeJk_(v) {
   if (!s) return '';
   if (s === 'l' || s.indexOf('laki') === 0 || s === 'pria' || s === 'ikhwan' || s === 'lk') return 'L';
   if (s === 'p' || s.indexOf('perempuan') === 0 || s === 'wanita' || s === 'akhwat' || s === 'pr') return 'P';
+  return '';
+}
+
+/** Normalisasi teks kriteria → 'Ibu-ibu' | 'Bapak-bapak' | 'Anak-anak' | ''. */
+function normalizeKriteria_(v) {
+  var s = clean_(v).toLowerCase().replace(/[^a-z]+/g, ' ').trim();
+  if (!s) return '';
+  if (s.indexOf('ibu') !== -1 || s === 'ummahat' || s === 'akhwat dewasa') return 'Ibu-ibu';
+  if (s.indexOf('bapak') !== -1 || s.indexOf('bpk') !== -1 || s === 'ikhwan dewasa') return 'Bapak-bapak';
+  if (s.indexOf('anak') !== -1 || s.indexOf('remaja') !== -1 || s.indexOf('santri') !== -1) return 'Anak-anak';
   return '';
 }
 

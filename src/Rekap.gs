@@ -233,16 +233,23 @@ function rekapPertemuan(token, idProgram, idSesi) {
       return s.id_program === idProgram && (idSesi ? s.id_sesi === idSesi : s.tanggal <= today);
     }).sort(function (a, b) { return (a.tanggal + (a.jam_mulai || '')).localeCompare(b.tanggal + (b.jam_mulai || '')); });
 
-    // Kategori jamaah: dari kelas fasilitatornya; bila belum punya kelas → dari usia (< 21 th = anak/remaja).
+    // Kriteria jamaah: dari kolom kriteria; fallback ke kelas fasilitator atau usia (< 21 th = Anak-anak).
     var katFasil = {};
     readAll_('FASILITATOR').forEach(function (f) { katFasil[f.nama] = f.kategori || ''; });
-    function anak(j, tgl) {
+    function kriteriaOf(j, tgl) {
+      if (j && (j.kriteria === 'Ibu-ibu' || j.kriteria === 'Bapak-bapak' || j.kriteria === 'Anak-anak')) return j.kriteria;
       var k = j && katFasil[j.kelompok];
-      if (k) return k === 'Remaja & Anak';
-      if (!j || !j.tanggal_lahir) return null;
-      var a = j.tanggal_lahir.split('-'), b = tgl.split('-');
-      var u = +b[0] - +a[0] - ((+b[1] < +a[1] || (+b[1] === +a[1] && +b[2] < +a[2])) ? 1 : 0);
-      return u < 21;
+      if (k === 'Remaja & Anak') return 'Anak-anak';
+      if (j && j.tanggal_lahir) {
+        var a = j.tanggal_lahir.split('-'), b = tgl.split('-');
+        var u = +b[0] - +a[0] - ((+b[1] < +a[1] || (+b[1] === +a[1] && +b[2] < +a[2])) ? 1 : 0);
+        if (u < 21) return 'Anak-anak';
+        return j.jenis_kelamin === 'L' ? 'Bapak-bapak' : j.jenis_kelamin === 'P' ? 'Ibu-ibu' : 'Dewasa';
+      }
+      if (k === 'Ibu & Bapak' && j) {
+        return j.jenis_kelamin === 'L' ? 'Bapak-bapak' : j.jenis_kelamin === 'P' ? 'Ibu-ibu' : 'Dewasa';
+      }
+      return '';
     }
 
     var per = {};       // id_sesi → { id_jamaah: absensi } (hanya HADIR)
@@ -256,11 +263,15 @@ function rekapPertemuan(token, idProgram, idSesi) {
       var hadir = per[s.id_sesi], ids = Object.keys(hadir);
       var r = { id_sesi: s.id_sesi, tanggal: s.tanggal, hari: HARI[new Date(s.tanggal + 'T12:00:00Z').getUTCDay()], jam: s.jam_mulai || '',
                 keterangan: s.keterangan || '', status: s.status, berlangsung: s.status === 'Dibuka',
-                total: ids.length, anak: 0, dewasa: 0, tanpaKategori: 0, barcode: 0, tanpaBarcode: 0, kelompok: 0 };
+                total: ids.length, ibu: 0, bapak: 0, anak: 0, dewasa: 0, tanpaKategori: 0, barcode: 0, tanpaBarcode: 0, kelompok: 0 };
       var kel = {};
       ids.forEach(function (id) {
-        var j = db.jamaah[id], k = anak(j, s.tanggal);
-        if (k === true) r.anak++; else if (k === false) r.dewasa++; else r.tanpaKategori++;
+        var j = db.jamaah[id], kr = kriteriaOf(j, s.tanggal);
+        if (kr === 'Anak-anak') r.anak++;
+        else if (kr === 'Ibu-ibu') { r.ibu++; r.dewasa++; }
+        else if (kr === 'Bapak-bapak') { r.bapak++; r.dewasa++; }
+        else if (kr === 'Dewasa') r.dewasa++;
+        else r.tanpaKategori++;
         if (METODE_BARCODE.indexOf(hadir[id].metode) !== -1) r.barcode++; else r.tanpaBarcode++;
         if (j && j.kelompok) kel[j.kelompok] = true;
       });
@@ -298,7 +309,7 @@ function rekapPertemuan(token, idProgram, idSesi) {
         total: pop, aktif: kat.aktif.length, aktifPct: pct(kat.aktif.length), sedang: kat.sedang.length, sedangPct: pct(kat.sedang.length),
         tidak: kat.tidak.length, tidakPct: pct(kat.tidak.length), batas: BATAS_AKTIF,
         pertemuan: rows.length, ditutup: rows.length - rows.filter(function (r) { return r.berlangsung; }).length, berlangsung: rows.filter(function (r) { return r.berlangsung; }).length,
-        rataHadir: avg('total'), rataAnak: avg('anak'), rataDewasa: avg('dewasa'),
+        rataHadir: avg('total'), rataIbu: avg('ibu'), rataBapak: avg('bapak'), rataAnak: avg('anak'), rataDewasa: avg('dewasa'),
         rataBarcode: avg('barcode'), pctBarcode: totalHadir ? Math.round(totalBarcode / totalHadir * 100) : 0,
         rataKelompok: avg('kelompok'), daftar: kat
       },

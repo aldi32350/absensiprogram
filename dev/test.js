@@ -287,4 +287,55 @@ describe('Absensi Jamaah — Integration Test Lokal (Tahap 1)', () => {
     const updatedRow = rek2.data.rows.find(r => r.id_absensi === alpaRow.id_absensi);
     assert.equal(updatedRow.status, 'Izin');
   });
+
+  it('7. Kriteria (Ibu-ibu/Bapak-bapak/Anak-anak) & Kode Unik (Bin/Binti)', async () => {
+    const jIbu = await callApi('saveJamaah', adminToken, {
+      nama: 'Siti Fatimah',
+      jenis_kelamin: 'P',
+      desa: 'Cibinong',
+      kriteria: 'Ibu-ibu',
+      kode_unik: 'binti Hasan'
+    });
+    assert.equal(jIbu.ok, true);
+    assert.equal(jIbu.data.kriteria, 'Ibu-ibu');
+    assert.equal(jIbu.data.kode_unik, 'binti Hasan');
+
+    const jBad = await callApi('saveJamaah', adminToken, {
+      nama: 'Tes Invalid',
+      jenis_kelamin: 'L',
+      kriteria: 'Ngawur'
+    });
+    assert.equal(jBad.ok, false);
+
+    const impKr = await callApi('importJamaah', adminToken, [
+      { nama: 'Ahmad Rifai', jenis_kelamin: 'L', desa: 'Depok', kriteria: 'bapak', kode_unik: 'bin Umar' }
+    ]);
+    assert.equal(impKr.ok, true);
+    assert.equal(impKr.data.added, 1);
+
+    const list = await callApi('listJamaah', adminToken);
+    const foundIbu = list.data.rows.find(j => j.id_jamaah === jIbu.data.id_jamaah);
+    const foundBpk = list.data.rows.find(j => j.nama === 'Ahmad Rifai');
+    assert.equal(foundIbu.kriteria, 'Ibu-ibu');
+    assert.equal(foundIbu.kode_unik, 'binti Hasan');
+    assert.equal(foundBpk.kriteria, 'Bapak-bapak');
+    assert.equal(foundBpk.kode_unik, 'bin Umar');
+
+    const sd = await callApi('getSesiData', petugasToken, sesiId);
+    assert.equal(sd.ok, true);
+    const rowIbu = sd.data.jamaah.find(r => r[0] === jIbu.data.id_jamaah);
+    assert.equal(rowIbu[18], 'Ibu-ibu');
+    assert.equal(rowIbu[19], 'binti Hasan');
+
+    const home = await callApi('petugasHome', petugasToken);
+    const mimProg = home.data.programs.find(p => p.nama_program.indexOf('MIM') !== -1);
+    const rekPt = await callApi('rekapPertemuan', adminToken, mimProg.id_program, sesiId);
+    assert.equal(rekPt.ok, true);
+    assert.ok('ibu' in rekPt.data.rows[0]);
+    assert.ok('bapak' in rekPt.data.rows[0]);
+    assert.ok('anak' in rekPt.data.rows[0]);
+    assert.ok('rataIbu' in rekPt.data.kpi);
+    assert.ok('rataBapak' in rekPt.data.kpi);
+    assert.ok('rataAnak' in rekPt.data.kpi);
+  });
 });
