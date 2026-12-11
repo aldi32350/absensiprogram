@@ -196,8 +196,7 @@ window.Kartu = (function () {
     });
   }
 
-  var t;
-  $('#kpSearch').addEventListener('input', function () { clearTimeout(t); t = setTimeout(renderList, 120); });
+  $('#kpSearch').addEventListener('input', App.debounce(renderList, 120));
   $('#kpKelompok').addEventListener('change', renderList);
   $('#kpList').addEventListener('change', function (e) {
     if (e.target.type !== 'checkbox') return;

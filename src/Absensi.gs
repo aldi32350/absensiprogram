@@ -307,7 +307,7 @@ function catatSelesai(token, idSesi, items) {
         }
         results.push(r);
       });
-      if (n) logActivity_(s.username, s.role, 'Selesai ' + idSesi + ': ' + n + ' jamaah (hadiah diberikan)');
+      if (n) { invalidateCache_('ABSENSI'); logActivity_(s.username, s.role, 'Selesai ' + idSesi + ': ' + n + ' jamaah (hadiah diberikan)'); }
       return results;
     });
   });

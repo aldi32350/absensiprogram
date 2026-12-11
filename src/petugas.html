@@ -173,8 +173,7 @@
     });
   }
 
-  var t;
-  $('#kuSearch').addEventListener('input', function () { clearTimeout(t); t = setTimeout(render, 120); });
+  $('#kuSearch').addEventListener('input', App.debounce(render, 120));
   $('#kuPeran').addEventListener('change', render);
   $('#ptBody').addEventListener('click', function (e) {
     var b = e.target.closest('button[data-act]'); if (!b) return;

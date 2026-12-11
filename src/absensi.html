@@ -743,7 +743,7 @@
       App.icons();
     }
 
-    q.addEventListener('input', search);
+    q.addEventListener('input', App.debounce(search, 120));
     sh.addEventListener('click', function (e) {
       if (e.target.closest('[data-x]')) return close();
       if (e.target.closest('[data-daftar]')) { var nm0 = q.value.trim(); close(); return openDaftar(nm0); }

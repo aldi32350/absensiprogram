@@ -73,6 +73,7 @@ function simpanProfil(token, data) {
         rows.filter(function (r) { return /^logo#\d+$/.test(r.kunci); })
           .map(function (r) { return r._row; }).sort(function (a, b) { return b - a; })
           .forEach(function (r) { sh.deleteRow(r); });
+        invalidateCache_('PENGATURAN');
         var logo = String(data.logo || '');
         var parts = [];
         for (var i = 0; i < logo.length; i += LOGO_CHUNK) parts.push({ kunci: 'logo#' + parts.length, nilai: logo.substring(i, i + LOGO_CHUNK) });
@@ -114,7 +115,7 @@ function faviconUrl_() {
 }
 
 function setSetting_(map, k, v) {
-  if (map[k]) getSheet_('PENGATURAN').getRange(map[k]._row, 2).setValue(v);
+  if (map[k]) { getSheet_('PENGATURAN').getRange(map[k]._row, 2).setValue(v); invalidateCache_('PENGATURAN'); }
   else appendRow_('PENGATURAN', { kunci: k, nilai: v });
 }
 

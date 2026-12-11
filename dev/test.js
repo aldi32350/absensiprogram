@@ -1,0 +1,290 @@
+/**
+ * dev/test.js — Automated integration test lokal (tanpa dependensi npm).
+ * Jalankan: node --test dev/test.js
+ */
+const { describe, it, before, after } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const os = require('node:os');
+const { spawn } = require('node:child_process');
+
+const PORT = 18787;
+const BASE_URL = `http://127.0.0.1:${PORT}`;
+let tmpDir;
+let proc;
+
+async function waitForServer(timeoutMs = 8000) {
+  const start = Date.now();
+  while (Date.now() - start < timeoutMs) {
+    try {
+      const res = await fetch(`${BASE_URL}/healthz`);
+      if (res.ok && (await res.text()) === 'ok') return;
+    } catch (_) {}
+    await new Promise(r => setTimeout(r, 150));
+  }
+  throw new Error('Server gagal siap dalam ' + timeoutMs + ' ms');
+}
+
+async function callApiRaw(fn, ...args) {
+  const res = await fetch(`${BASE_URL}/api/${fn}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(args)
+  });
+  return { status: res.status, headers: res.headers, json: await res.json() };
+}
+
+async function callApi(fn, ...args) {
+  const { json } = await callApiRaw(fn, ...args);
+  if (json.__error) throw new Error('Server error: ' + json.__error);
+  return json.result;
+}
+
+describe('Absensi Jamaah — Integration Test Lokal (Tahap 1)', () => {
+  let adminToken = '';
+  let petugasToken = '';
+  let pendataanToken = '';
+  let fasilToken = '';
+  let sesiId = '';
+
+  before(async () => {
+    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'absensi-test-'));
+    proc = spawn(process.execPath, [path.join(__dirname, 'server.js')], {
+      env: {
+        ...process.env,
+        NODE_ENV: 'production',
+        PORT: String(PORT),
+        DATA_DIR: tmpDir,
+        APP_URL: BASE_URL
+      },
+      stdio: ['ignore', 'pipe', 'pipe']
+    });
+    await waitForServer();
+  });
+
+  after(() => {
+    if (proc && !proc.killed) proc.kill('SIGTERM');
+    if (tmpDir) fs.rmSync(tmpDir, { recursive: true, force: true });
+  });
+
+  it('1. HTTP, Gzip Compression & Security Allowlist (mode production)', async () => {
+    const hz = await fetch(`${BASE_URL}/healthz`);
+    assert.equal(hz.status, 200);
+    assert.equal(await hz.text(), 'ok');
+
+    const page = await fetch(`${BASE_URL}/?page=admin`, {
+      headers: { 'Accept-Encoding': 'gzip' }
+    });
+    assert.equal(page.status, 200);
+    assert.equal(page.headers.get('content-encoding'), 'gzip');
+    assert.match(String(page.headers.get('vary')), /Accept-Encoding/i);
+    const html = await page.text();
+    assert.match(html, /Absensi Jamaah/);
+
+    const r1 = await callApiRaw('setupAll');
+    assert.ok(r1.json.__error, 'setupAll harus ditolak di mode production');
+
+    const r2 = await callApiRaw('readAll_', 'ADMIN');
+    assert.ok(r2.json.__error, 'fungsi berakhiran _ harus ditolak');
+
+    const devRoute = await fetch(`${BASE_URL}/__dev/run/setupAll`);
+    assert.equal(devRoute.status, 404);
+  });
+
+  it('2. Autentikasi & RBAC (4 Peran: admin, petugas, pendataan, fasilitator)', async () => {
+    const failLogin = await callApi('login', 'admin', 'salah');
+    assert.equal(failLogin.ok, false);
+
+    const adm = await callApi('login', 'admin', 'admin123');
+    assert.equal(adm.ok, true);
+    assert.equal(adm.data.role, 'admin');
+    adminToken = adm.data.token;
+
+    const ptg = await callApi('login', 'petugas1', '1234');
+    assert.equal(ptg.ok, true);
+    assert.equal(ptg.data.role, 'petugas');
+    petugasToken = ptg.data.token;
+
+    const savePendataan = await callApi('savePetugas', adminToken, {
+      nama: 'Petugas Data Uji',
+      username: 'pendataan_uji',
+      password: '1234',
+      jenis: 'pendataan',
+      status: 'Aktif'
+    });
+    assert.equal(savePendataan.ok, true);
+
+    const saveFasilUser = await callApi('savePetugas', adminToken, {
+      nama: 'Fasil Uji',
+      username: 'fasil_uji',
+      password: '1234',
+      jenis: 'fasilitator',
+      status: 'Aktif'
+    });
+    assert.equal(saveFasilUser.ok, true);
+
+    const lPendataan = await callApi('login', 'pendataan_uji', '1234');
+    assert.equal(lPendataan.ok, true);
+    assert.equal(lPendataan.data.role, 'pendataan');
+    pendataanToken = lPendataan.data.token;
+
+    const lFasil = await callApi('login', 'fasil_uji', '1234');
+    assert.equal(lFasil.ok, true);
+    assert.equal(lFasil.data.role, 'fasilitator');
+    fasilToken = lFasil.data.token;
+
+    // Penolakan akses silang (RBAC)
+    const r1 = await callApi('listPetugas', petugasToken);
+    assert.equal(r1.ok, false);
+    assert.equal(r1.code, 'FORBIDDEN');
+
+    const r2 = await callApi('listPetugas', pendataanToken);
+    assert.equal(r2.ok, false);
+    assert.equal(r2.code, 'FORBIDDEN');
+
+    const r3 = await callApi('listJamaah', fasilToken);
+    assert.equal(r3.ok, false);
+    assert.equal(r3.code, 'FORBIDDEN');
+  });
+
+  it('3. Konsistensi Cache, CRUD Jamaah & Import Upsert (Anti Stale-Cache)', async () => {
+    const initial = await callApi('listJamaah', adminToken);
+    assert.equal(initial.ok, true);
+    assert.equal(initial.data.rows.length, 20);
+
+    const created = await callApi('saveJamaah', adminToken, {
+      nama: 'Jamaah Uji Satu',
+      jenis_kelamin: 'L',
+      desa: 'Cibinong',
+      no_hp: '081234567890'
+    });
+    assert.equal(created.ok, true);
+    assert.equal(created.data.id_jamaah, 'MIM-0001');
+
+    const afterCreate = await callApi('listJamaah', adminToken);
+    assert.equal(afterCreate.ok, true);
+    assert.equal(afterCreate.data.rows.length, 21);
+    assert.ok(afterCreate.data.rows.some(j => j.id_jamaah === 'MIM-0001' && j.desa === 'Cibinong'));
+
+    const edited = await callApi('saveJamaah', adminToken, {
+      id_jamaah: 'MIM-0001',
+      nama: 'Jamaah Uji Satu',
+      jenis_kelamin: 'L',
+      desa: 'Bojong',
+      no_hp: '081234567890'
+    });
+    assert.equal(edited.ok, true);
+
+    const afterEdit = await callApi('listJamaah', adminToken);
+    assert.ok(afterEdit.data.rows.some(j => j.id_jamaah === 'MIM-0001' && j.desa === 'Bojong'));
+
+    const imp = await callApi('importJamaah', adminToken, [
+      { id_jamaah: 'MIM-0001', nama: 'Jamaah Uji Satu', jenis_kelamin: 'L', desa: 'Bojong Baru' },
+      { nama: 'Jamaah Import Baru', jenis_kelamin: 'P', desa: 'Depok' }
+    ]);
+    assert.equal(imp.ok, true);
+    assert.equal(imp.data.updated, 1);
+    assert.equal(imp.data.added, 1);
+
+    const afterImport = await callApi('listJamaah', adminToken);
+    assert.equal(afterImport.data.rows.length, 22);
+    assert.ok(afterImport.data.rows.some(j => j.id_jamaah === 'MIM-0001' && j.desa === 'Bojong Baru'));
+  });
+
+  it('4. Konsistensi Direct-Write Cache (Profil & Fasilitator)', async () => {
+    const prof = await callApi('simpanProfil', adminToken, {
+      nama_yayasan: 'Yayasan Uji MMB',
+      instagram: '@mmb_uji'
+    });
+    assert.equal(prof.ok, true);
+    assert.equal(prof.data.nama_yayasan, 'Yayasan Uji MMB');
+    assert.equal(prof.data.instagram, 'mmb_uji');
+
+    const pub = await callApi('getProfilPublik');
+    assert.equal(pub.ok, true);
+    assert.equal(pub.data.nama_yayasan, 'Yayasan Uji MMB');
+
+    const fasilList = await callApi('listPetugas', adminToken);
+    const fUser = fasilList.data.rows.find(p => p.username === 'fasil_uji');
+    assert.ok(fUser);
+
+    const kelas = await callApi('saveFasilitator', adminToken, {
+      anggota_1: fUser.id_petugas,
+      kelas: "Iqro' 1",
+      kategori: 'Ibu & Bapak',
+      status: 'Aktif'
+    });
+    assert.equal(kelas.ok, true);
+
+    const atur = await callApi('aturFasilitatorJamaah', adminToken, ['MIM-0001'], kelas.data.nama);
+    assert.equal(atur.ok, true);
+    assert.equal(atur.data.diubah, 1);
+
+    const fHome = await callApi('fasilitatorHome', fasilToken, '');
+    assert.equal(fHome.ok, true);
+    assert.ok(fHome.data.rows.some(j => j.id_jamaah === 'MIM-0001'));
+  });
+
+  it('5. Alur Absensi Lengkap (Buka Sesi -> Hadir -> Duplikat -> Selesai/Hadiah -> Tutup Sesi Alpa)', async () => {
+    const home = await callApi('petugasHome', petugasToken);
+    assert.equal(home.ok, true);
+    const mimProg = home.data.programs.find(p => p.nama_program.indexOf('MIM') !== -1);
+    assert.ok(mimProg);
+    sesiId = mimProg.sesi[0].id_sesi;
+
+    const abs1 = await callApi('catatAbsensi', petugasToken, sesiId, [
+      { client_id: 'c1', id_jamaah: 'MIM-0001', status: 'Hadir', metode: 'Scan Kamera' }
+    ]);
+    assert.equal(abs1.ok, true);
+    assert.equal(abs1.data[0].result, 'ok');
+    assert.equal(abs1.data[0].status, 'Hadir');
+
+    const absDup = await callApi('catatAbsensi', petugasToken, sesiId, [
+      { client_id: 'c2', id_jamaah: 'MIM-0001', status: 'Hadir', metode: 'Scan Kamera' }
+    ]);
+    assert.equal(absDup.ok, true);
+    assert.equal(absDup.data[0].result, 'dup');
+
+    const selBelum = await callApi('catatSelesai', petugasToken, sesiId, [
+      { client_id: 's1', id_jamaah: 'DMY-0005', metode: 'Scan Kamera' }
+    ]);
+    assert.equal(selBelum.ok, true);
+    assert.equal(selBelum.data[0].result, 'belum_hadir');
+
+    const selOk = await callApi('catatSelesai', petugasToken, sesiId, [
+      { client_id: 's2', id_jamaah: 'MIM-0001', metode: 'Scan Kamera' }
+    ]);
+    assert.equal(selOk.ok, true);
+    assert.equal(selOk.data[0].result, 'ok');
+
+    const selDup = await callApi('catatSelesai', petugasToken, sesiId, [
+      { client_id: 's3', id_jamaah: 'MIM-0001', metode: 'Scan Kamera' }
+    ]);
+    assert.equal(selDup.ok, true);
+    assert.equal(selDup.data[0].result, 'dup');
+
+    const tutup = await callApi('tutupSesi', petugasToken, sesiId);
+    assert.equal(tutup.ok, true);
+    assert.ok(tutup.data.alpa > 0);
+  });
+
+  it('6. Dashboard & Koreksi Rekap', async () => {
+    const dash = await callApi('getDashboardSummary', adminToken, {});
+    assert.equal(dash.ok, true);
+    assert.ok(dash.data.kpi);
+    assert.ok(dash.data.kpi.total >= 20);
+
+    const rek1 = await callApi('rekapSesi', adminToken, sesiId);
+    assert.equal(rek1.ok, true);
+    const alpaRow = rek1.data.rows.find(r => r.status === 'Alpa');
+    assert.ok(alpaRow, 'Harus ada jamaah berstatus Alpa setelah tutup sesi');
+
+    const kor = await callApi('koreksiAbsensi', adminToken, alpaRow.id_absensi, 'Izin', 'Ada keperluan keluarga');
+    assert.equal(kor.ok, true);
+
+    const rek2 = await callApi('rekapSesi', adminToken, sesiId);
+    const updatedRow = rek2.data.rows.find(r => r.id_absensi === alpaRow.id_absensi);
+    assert.equal(updatedRow.status, 'Izin');
+  });
+});

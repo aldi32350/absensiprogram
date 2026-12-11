@@ -150,6 +150,7 @@ function aturFasilitatorJamaah(token, ids, namaFasilitator) {
       readAll_('DATA_JAMAAH').forEach(function (j) {
         if (set[j.id_jamaah]) { sh.getRange(j._row, col).setValue(namaFasilitator); n++; }
       });
+      if (n) invalidateCache_('DATA_JAMAAH');
       logActivity_(s.username, s.role, 'Atur fasilitator ' + n + ' jamaah → ' + (namaFasilitator || '(tanpa fasilitator)'));
       return { diubah: n };
     });
@@ -333,6 +334,7 @@ function renameFasilitatorDiData_(lama, baru) {
     if (baru) list[i] = baru; else list.splice(i, 1);
     shP.getRange(p._row, colP).setValue(list.join(', '));
   });
+  invalidateCache_('DATA_JAMAAH'); invalidateCache_('PROGRAM');
   return n;
 }
 

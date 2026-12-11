@@ -161,6 +161,7 @@ function ensureSheet_(name) {
   sh.setFrozenRows(1);
   // Semua kolom format teks agar tanggal, jam, no HP/KK (awalan 0, 16 digit) tidak diubah otomatis.
   sh.getRange(1, 1, sh.getMaxRows(), headers.length).setNumberFormat('@');
+  if (result) invalidateCache_(name);
   return result;
 }
 
@@ -189,6 +190,7 @@ function migrateColumns_(name, sh, oldHeaders, lastRow, lastCol) {
   sh.getRange(1, 1, lastRow, header.length).setNumberFormat('@');
   sh.getRange(1, 1, 1, header.length).setValues([header]);
   if (rows.length) sh.getRange(2, 1, rows.length, header.length).setValues(rows);
+  invalidateCache_(name);
 }
 
 /** Tambahkan 13 program MIM yang belum ada (berdasarkan nama). Aman dijalankan ulang. */
@@ -290,6 +292,7 @@ function hapusJamaahDummy() {
     var shF = getSheet_('FASILITATOR');
     var rowsF = readAll_('FASILITATOR').filter(function (f) { return !dipakai[f.nama] && /^Otomatis dari data jamaah/.test(f.catatan); });
     rowsF.map(function (f) { return f._row; }).sort(function (a, b) { return b - a; }).forEach(function (r) { shF.deleteRow(r); });
+    invalidateCache_('ABSENSI'); invalidateCache_('DATA_JAMAAH'); invalidateCache_('FASILITATOR');
     var msg = 'Dihapus: ' + rowsJ.length + ' jamaah dummy, ' + rowsA.length + ' absensi dummy, ' + rowsF.length + ' fasilitator dummy.';
     logActivity_('system', 'system', msg);
     console.log(msg);

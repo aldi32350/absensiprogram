@@ -17,6 +17,7 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 const crypto = require('crypto');
+const zlib = require('zlib');
 
 const PROD = process.env.NODE_ENV === 'production';
 const PORT = Number(process.env.PORT || 8787);
@@ -292,6 +293,24 @@ window.google = { script: { run: (function mk(ok, fail) {
 </script>`;
 
 /* ---------------- HTTP ---------------- */
+const GZIP_MIN_BYTES = 1024;
+function sendBody(req, res, contentType, body, statusCode = 200) {
+  const buf = Buffer.isBuffer(body) ? body : Buffer.from(String(body), 'utf8');
+  res.statusCode = statusCode;
+  res.setHeader('Content-Type', contentType);
+  res.setHeader('Vary', 'Accept-Encoding');
+  const ae = String(req.headers['accept-encoding'] || '');
+  if (buf.length >= GZIP_MIN_BYTES && /\bgzip\b/i.test(ae)) {
+    const gz = zlib.gzipSync(buf);
+    res.setHeader('Content-Encoding', 'gzip');
+    res.setHeader('Content-Length', gz.length);
+    res.end(gz);
+    return;
+  }
+  res.setHeader('Content-Length', buf.length);
+  res.end(buf);
+}
+
 http.createServer((req, res) => {
   const url = new URL(req.url, 'http://localhost');
   res.setHeader('X-Content-Type-Options', 'nosniff');
@@ -305,17 +324,16 @@ http.createServer((req, res) => {
     req.on('end', () => {
       if (tooBig) return;
       const fn = url.pathname.slice(5);
-      res.setHeader('Content-Type', 'application/json');
       try {
         if (!PROD) loadGs(); // hot reload: perubahan .gs langsung terpakai
         if (fn === 'exportKeDrive' && PROD) throw new Error('Simpan ke Drive tidak tersedia di server ini. Gunakan unduh Excel / CSV / PDF.');
         if (fn.endsWith('_') || typeof ctx[fn] !== 'function' || (PROD && !PUBLIC_API.has(fn))) throw new Error('Fungsi server tidak ditemukan: ' + fn);
         const args = JSON.parse(body || '[]');
         const result = ctx[fn].apply(null, args);
-        res.end(JSON.stringify({ result: result === undefined ? null : result }));
+        sendBody(req, res, 'application/json; charset=utf-8', JSON.stringify({ result: result === undefined ? null : result }));
       } catch (e) {
         if (!PROD || !/tidak ditemukan/.test(e.message)) console.error(e);
-        res.end(JSON.stringify({ __error: e.message }));
+        sendBody(req, res, 'application/json; charset=utf-8', JSON.stringify({ __error: e.message }));
       }
     });
     return;
@@ -336,8 +354,7 @@ http.createServer((req, res) => {
   }
   if (url.pathname.startsWith('/__export/')) {
     const st = EXPORTS[url.pathname.split('/')[2]];
-    res.setHeader('Content-Type', 'application/json; charset=utf-8');
-    return res.end(JSON.stringify(st ? { name: st.name, sheets: st.sheets } : { info: 'dev: file export tiruan' }, null, 1));
+    return sendBody(req, res, 'application/json; charset=utf-8', JSON.stringify(st ? { name: st.name, sheets: st.sheets } : { info: 'dev: file export tiruan' }, null, 1));
   }
   if (url.pathname !== '/') { res.statusCode = 404; return res.end('not found'); }
   try {
@@ -348,8 +365,7 @@ http.createServer((req, res) => {
     const parameter = Object.fromEntries(url.searchParams);
     let html = ctx.doGet({ parameter }).getContent();
     html = html.replace('<head>', '<head>' + SHIM);
-    res.setHeader('Content-Type', 'text/html; charset=utf-8');
-    res.end(html);
+    sendBody(req, res, 'text/html; charset=utf-8', html);
   } catch (e) {
     console.error(e);
     res.statusCode = 500; res.end(PROD ? 'Terjadi kesalahan server.' : '<pre>' + e.stack + '</pre>');

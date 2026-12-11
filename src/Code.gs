@@ -15,23 +15,25 @@ var PAGES = {
 };
 
 function doGet(e) {
-  var key = (e && e.parameter && e.parameter.page) || 'petugas';
-  var page = PAGES[key] || PAGES.petugas;
-  var t;
-  try { t = HtmlService.createTemplateFromFile(page.file); }
-  catch (err) { page = PAGES.petugas; t = HtmlService.createTemplateFromFile(page.file); }
-  t.appUrl = ScriptApp.getService().getUrl();
-  t.params = (e && e.parameter) || {};
-  var out = t.evaluate();
-  // Ikon tab browser = logo yayasan (Profil Yayasan). Gagal → pakai ikon bawaan Google.
-  var fav = faviconUrl_();
-  if (fav) { try { out.setFaviconUrl(fav); } catch (err) { console.warn('setFaviconUrl: ' + err); } }
-  return out
-    .setTitle(page.title)
-    .addMetaTag('viewport', 'width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cut')
-    .addMetaTag('mobile-web-app-capable', 'yes')
-    .addMetaTag('apple-mobile-web-app-capable', 'yes')
-    .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.DEFAULT);
+  return withReadCache_(function () {
+    var key = (e && e.parameter && e.parameter.page) || 'petugas';
+    var page = PAGES[key] || PAGES.petugas;
+    var t;
+    try { t = HtmlService.createTemplateFromFile(page.file); }
+    catch (err) { page = PAGES.petugas; t = HtmlService.createTemplateFromFile(page.file); }
+    t.appUrl = ScriptApp.getService().getUrl();
+    t.params = (e && e.parameter) || {};
+    var out = t.evaluate();
+    // Ikon tab browser = logo yayasan (Profil Yayasan). Gagal → pakai ikon bawaan Google.
+    var fav = faviconUrl_();
+    if (fav) { try { out.setFaviconUrl(fav); } catch (err) { console.warn('setFaviconUrl: ' + err); } }
+    return out
+      .setTitle(page.title)
+      .addMetaTag('viewport', 'width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cut')
+      .addMetaTag('mobile-web-app-capable', 'yes')
+      .addMetaTag('apple-mobile-web-app-capable', 'yes')
+      .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.DEFAULT);
+  });
 }
 
 /** Dipakai di template: <?!= include('styles') ?> */
@@ -130,20 +132,58 @@ function cellToString_(v) {
   return String(v);
 }
 
+var READ_CACHE_ = null;   // null di luar eksekusi request → mustahil bocor lintas request di VPS
+var CACHE_DEPTH_ = 0;
+
+/** Aktifkan cache baca selama fn() berjalan, lalu selalu bersihkan di finally. */
+function withReadCache_(fn) {
+  if (CACHE_DEPTH_ > 0) return fn();
+  READ_CACHE_ = { rows: {}, idx: {} };
+  CACHE_DEPTH_++;
+  try { return fn(); }
+  finally { CACHE_DEPTH_--; READ_CACHE_ = null; }
+}
+
+/** Hapus cache satu tabel (atau semua tabel bila name kosong) setelah ada penulisan data. */
+function invalidateCache_(name) {
+  if (!READ_CACHE_) return;
+  if (!name) { READ_CACHE_.rows = {}; READ_CACHE_.idx = {}; return; }
+  delete READ_CACHE_.rows[name];
+  var prefix = name + ':';
+  Object.keys(READ_CACHE_.idx).forEach(function (k) {
+    if (k.indexOf(prefix) === 0) delete READ_CACHE_.idx[k];
+  });
+}
+
+function cloneRow_(r) {
+  if (!r) return r;
+  var o = {};
+  for (var k in r) o[k] = r[k];
+  return o;
+}
+
 /** Baca seluruh sheet sebagai array objek {header: nilai}; setiap objek punya _row (nomor baris). */
 function readAll_(name) {
+  if (READ_CACHE_ && READ_CACHE_.rows[name]) {
+    return READ_CACHE_.rows[name].map(cloneRow_);
+  }
   var sh = getSheet_(name);
   var last = sh.getLastRow();
   var headers = SCHEMA[name];
-  if (last < 2) return [];
-  var values = sh.getRange(2, 1, last - 1, headers.length).getValues();
   var out = [];
-  for (var i = 0; i < values.length; i++) {
-    var row = values[i];
-    if (row.join('') === '') continue;
-    var obj = { _row: i + 2 };
-    for (var c = 0; c < headers.length; c++) obj[headers[c]] = cellToString_(row[c]).trim();
-    out.push(decodeRow_(name, obj));
+  if (last >= 2) {
+    var values = sh.getRange(2, 1, last - 1, headers.length).getValues();
+    for (var i = 0; i < values.length; i++) {
+      var row = values[i];
+      if (row.join('') === '') continue;
+      var obj = { _row: i + 2 };
+      for (var c = 0; c < headers.length; c++) obj[headers[c]] = cellToString_(row[c]).trim();
+      out.push(decodeRow_(name, obj));
+    }
+  }
+  if (READ_CACHE_) {
+    READ_CACHE_.rows[name] = out;
+    return out.map(cloneRow_);
   }
   return out;
 }
@@ -160,14 +200,40 @@ function appendRows_(name, objs) {
   var sh = getSheet_(name);
   var rows = objs.map(function (o) { return objToRow_(name, o); });
   sh.getRange(sh.getLastRow() + 1, 1, rows.length, SCHEMA[name].length).setValues(rows);
+  invalidateCache_(name);
 }
 
 function appendRow_(name, obj) { appendRows_(name, [obj]); }
 
-/** Cari baris berdasarkan kolom kunci. */
+/** Buat peta { nilaiField: objekBaris } dari readAll_(name). */
+function indexBy_(name, field) {
+  var all = readAll_(name), map = {};
+  for (var i = 0; i < all.length; i++) {
+    var k = String(all[i][field]);
+    if (!(k in map)) map[k] = all[i];
+  }
+  return map;
+}
+
+/** Cari baris berdasarkan kolom kunci (O(1) melalui indeks cache dalam satu request). */
 function findBy_(name, field, value) {
+  var sVal = String(value);
+  if (READ_CACHE_) {
+    var key = name + ':' + field;
+    if (!READ_CACHE_.idx[key]) {
+      if (!READ_CACHE_.rows[name]) readAll_(name);
+      var raw = READ_CACHE_.rows[name] || [], m = {};
+      for (var i = 0; i < raw.length; i++) {
+        var k = String(raw[i][field]);
+        if (!(k in m)) m[k] = raw[i];
+      }
+      READ_CACHE_.idx[key] = m;
+    }
+    var hit = READ_CACHE_.idx[key][sVal];
+    return hit ? cloneRow_(hit) : null;
+  }
   var all = readAll_(name);
-  for (var i = 0; i < all.length; i++) if (all[i][field] === String(value)) return all[i];
+  for (var j = 0; j < all.length; j++) if (all[j][field] === sVal) return all[j];
   return null;
 }
 
@@ -178,6 +244,7 @@ function updateBy_(name, field, value, patch) {
   var merged = {};
   SCHEMA[name].forEach(function (h) { merged[h] = (h in patch) ? patch[h] : rec[h]; });
   getSheet_(name).getRange(rec._row, 1, 1, SCHEMA[name].length).setValues([objToRow_(name, merged)]);
+  invalidateCache_(name);
   merged._row = rec._row;
   return merged;
 }
@@ -186,6 +253,7 @@ function deleteBy_(name, field, value) {
   var rec = findBy_(name, field, value);
   if (!rec) throw new Error('Data tidak ditemukan: ' + value);
   getSheet_(name).deleteRow(rec._row);
+  invalidateCache_(name);
   return rec;
 }
 
@@ -238,7 +306,7 @@ function clean_(v) { return String(v === null || v === undefined ? '' : v).trim(
  */
 function respond_(fn) {
   try {
-    return { ok: true, data: fn() };
+    return { ok: true, data: withReadCache_(fn) };
   } catch (err) {
     var msg = (err && err.message) || String(err);
     var code = '';
