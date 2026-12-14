@@ -338,4 +338,110 @@ describe('Absensi Jamaah — Integration Test Lokal (Tahap 1)', () => {
     assert.ok('rataBapak' in rekPt.data.kpi);
     assert.ok('rataAnak' in rekPt.data.kpi);
   });
+
+  it('8. Input Manual Nomor Barcode oleh Petugas (Prefix MIM- Otomatis)', async () => {
+    const ptg2Login = await callApi('login', 'petugas2', '1234');
+    assert.equal(ptg2Login.ok, true);
+    const ptg2Token = ptg2Login.data.token;
+
+    const home2 = await callApi('petugasHome', ptg2Token);
+    const botram = home2.data.programs.find(p => p.nama_program.indexOf('Botram') !== -1);
+    assert.ok(botram);
+
+    const buka = await callApi('bukaSesiHariIni', ptg2Token, botram.id_program);
+    assert.equal(buka.ok, true);
+    const sesiBotram = buka.data.id_sesi;
+
+    // 1. Petugas scan daftar dengan no_urut '350' -> 'MIM-0350'
+    const d1 = await callApi('daftarJamaahPetugas', ptg2Token, sesiBotram, {
+      nama: 'Jamaah Manual 350',
+      jenis_kelamin: 'L',
+      no_urut: '350'
+    }, false);
+    assert.equal(d1.ok, true);
+    assert.equal(d1.data.jamaah[0], 'MIM-0350');
+
+    // 2. Petugas scan daftar dengan no_urut '1250' -> 'MIM-1250'
+    const d2 = await callApi('daftarJamaahPetugas', ptg2Token, sesiBotram, {
+      nama: 'Jamaah Manual 1250',
+      jenis_kelamin: 'P',
+      no_urut: '1250'
+    }, false);
+    assert.equal(d2.ok, true);
+    assert.equal(d2.data.jamaah[0], 'MIM-1250');
+
+    // 3. Duplikat '0350' -> ditolak
+    const dDup = await callApi('daftarJamaahPetugas', ptg2Token, sesiBotram, {
+      nama: 'Jamaah Duplikat',
+      jenis_kelamin: 'L',
+      no_urut: '0350'
+    }, false);
+    assert.equal(dDup.ok, false);
+    assert.match(dDup.error, /MIM-0350/);
+    assert.match(dDup.error, /sudah dipakai/);
+
+    // 4. Non-angka / nol -> ditolak
+    const dAbc = await callApi('daftarJamaahPetugas', ptg2Token, sesiBotram, {
+      nama: 'Jamaah Invalid',
+      jenis_kelamin: 'L',
+      no_urut: 'ABC'
+    }, false);
+    assert.equal(dAbc.ok, false);
+
+    const dZero = await callApi('daftarJamaahPetugas', ptg2Token, sesiBotram, {
+      nama: 'Jamaah Nol',
+      jenis_kelamin: 'L',
+      no_urut: '0000'
+    }, false);
+    assert.equal(dZero.ok, false);
+
+    // 5. Kosong -> otomatis berikutnya ('MIM-1251')
+    const dAuto = await callApi('daftarJamaahPetugas', ptg2Token, sesiBotram, {
+      nama: 'Jamaah Auto Next',
+      jenis_kelamin: 'P',
+      no_urut: ''
+    }, false);
+    assert.equal(dAuto.ok, true);
+    assert.equal(dAuto.data.jamaah[0], 'MIM-1251');
+
+    // 6. Petugas Pendataan tambah & edit dengan no_urut
+    const pAdd = await callApi('saveJamaah', pendataanToken, {
+      nama: 'Pendataan Manual 420',
+      jenis_kelamin: 'L',
+      no_urut: '420'
+    });
+    assert.equal(pAdd.ok, true);
+    assert.equal(pAdd.data.id_jamaah, 'MIM-0420');
+
+    const pEdit = await callApi('saveJamaah', pendataanToken, {
+      id_jamaah: 'MIM-0420',
+      nama: 'Pendataan Manual 420',
+      jenis_kelamin: 'L',
+      no_urut: '425'
+    });
+    assert.equal(pEdit.ok, true);
+    assert.equal(pEdit.data.id_jamaah, 'MIM-0425');
+
+    const listAfter = await callApi('listJamaah', pendataanToken);
+    assert.ok(!listAfter.data.rows.some(j => j.id_jamaah === 'MIM-0420'));
+    assert.ok(listAfter.data.rows.some(j => j.id_jamaah === 'MIM-0425'));
+
+    // 7. Petugas Pendataan bentrok dengan MIM-0350 -> ditolak
+    const pDup = await callApi('saveJamaah', pendataanToken, {
+      id_jamaah: 'MIM-0425',
+      nama: 'Pendataan Manual 420',
+      jenis_kelamin: 'L',
+      no_urut: '350'
+    });
+    assert.equal(pDup.ok, false);
+
+    // 8. Petugas Pendataan bypass no_jamaah_baru tanpa no_urut -> ditolak
+    const pBypass = await callApi('saveJamaah', pendataanToken, {
+      id_jamaah: 'MIM-0425',
+      nama: 'Pendataan Manual 420',
+      jenis_kelamin: 'L',
+      no_jamaah_baru: 'CUSTOM-999'
+    });
+    assert.equal(pBypass.ok, false);
+  });
 });

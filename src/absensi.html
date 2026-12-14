@@ -337,7 +337,21 @@
     if (S.mode === 'selesai' && status === 'Hadir' && metode !== 'Manual') return recordSelesai(code, metode);
     var id = String(code || '').trim().toUpperCase().replace(/\s+/g, '');
     var j = S.jamaah[id];
-    if (!j) { showResult('err', 'Barcode tidak terdaftar', id ? 'Kode: ' + id + ' · tidak ada / nonaktif' : ''); return 'err'; }
+    if (!j) {
+      showResult('err', 'Barcode tidak terdaftar', id ? 'Kode: ' + id + ' · tidak ada / nonaktif' : '');
+      if (S.mode !== 'selesai' && S.sesi && S.sesi.status === 'Dibuka' && S.sesi.tanggal === App.today() && S.online) {
+        var pfx = (S.formMeta && S.formMeta.prefix) || 'MIM-';
+        var mBaru = id.indexOf(pfx) === 0 ? id.substring(pfx.length).match(/^(\d{1,12})$/) : null;
+        if (mBaru) {
+          var sr = $('#scanResult');
+          sr.insertAdjacentHTML('beforeend', '<div style="margin-top:8px"><button type="button" class="btn sm primary" data-sr-daftar="' + App.esc(mBaru[1]) + '"><i data-lucide="user-plus"></i> Daftarkan ' + App.esc(id) + '</button></div>');
+          App.icons();
+          clearTimeout(resultTimer);
+          resultTimer = setTimeout(resetResult, 7000);
+        }
+      }
+      return 'err';
+    }
     var r = S.records[id];
     if (r) {
       var dupMsg = r.status === 'Hadir' ? 'Sudah absen jam ' + App.jam(r.waktu) : 'Sudah tercatat ' + r.status + ' jam ' + App.jam(r.waktu);
@@ -379,7 +393,21 @@
   function recordSelesai(code, metode) {
     var id = String(code || '').trim().toUpperCase().replace(/\s+/g, '');
     var j = S.jamaah[id];
-    if (!j) { showResult('err', 'Barcode tidak terdaftar', id ? 'Kode: ' + id + ' · tidak ada / nonaktif' : ''); return 'err'; }
+    if (!j) {
+      showResult('err', 'Barcode tidak terdaftar', id ? 'Kode: ' + id + ' · tidak ada / nonaktif' : '');
+      if (S.mode !== 'selesai' && S.sesi && S.sesi.status === 'Dibuka' && S.sesi.tanggal === App.today() && S.online) {
+        var pfx = (S.formMeta && S.formMeta.prefix) || 'MIM-';
+        var mBaru = id.indexOf(pfx) === 0 ? id.substring(pfx.length).match(/^(\d{1,12})$/) : null;
+        if (mBaru) {
+          var sr = $('#scanResult');
+          sr.insertAdjacentHTML('beforeend', '<div style="margin-top:8px"><button type="button" class="btn sm primary" data-sr-daftar="' + App.esc(mBaru[1]) + '"><i data-lucide="user-plus"></i> Daftarkan ' + App.esc(id) + '</button></div>');
+          App.icons();
+          clearTimeout(resultTimer);
+          resultTimer = setTimeout(resetResult, 7000);
+        }
+      }
+      return 'err';
+    }
     var r = S.records[id];
     if (!r) { showResult('err', j.nama, 'Belum absen HADIR — tidak dapat hadiah', id); return 'err'; }
     if (r.status !== 'Hadir') { showResult('err', j.nama, 'Tercatat ' + r.status + ' — tidak dapat hadiah', id); return 'err'; }
@@ -537,6 +565,8 @@
   App.$$('[data-mode]').forEach(function (b) { b.addEventListener('click', function () { setMode(b.dataset.mode); }); });
   // Ketuk banner hasil scan → profil lengkap + foto besar (scan otomatis dijeda selama profil terbuka).
   $('#scanResult').addEventListener('click', function (e) {
+    var dBtn = e.target.closest('[data-sr-daftar]');
+    if (dBtn) { clearTimeout(resultTimer); resetResult(); openDaftar('', dBtn.dataset.srDaftar); return; }
     var row = e.target.closest('[data-sr-profil]'); if (!row) return;
     clearTimeout(resultTimer);
     openManual(row.dataset.srProfil);
@@ -782,14 +812,27 @@
    * Urutan: DATA WAJIB dulu (nama, jenis kelamin), lalu bagian OPSIONAL yang bisa dilipat.
    * Hanya untuk petugas yang sedang bertugas (sesi hari ini dibuka) — dicek juga di server.
    * ========================================================= */
-  function openDaftar(prefillNama) {
+  function openDaftar(prefillNama, prefillNoUrut) {
     if (!S.sesi || S.sesi.status !== 'Dibuka' || S.sesi.tanggal !== App.today()) {
       App.toast('Pendaftaran jamaah hanya bisa saat bertugas (sesi hari ini sedang dibuka).', 'warn', 4000); return;
     }
     if (!S.online || !navigator.onLine) { App.toast('Pendaftaran jamaah baru butuh koneksi internet.', 'warn', 4000); return; }
     var meta = S.formMeta || { fasilitator: [], desa: [], pekerjaan: [], defaults: {} };
     var d = meta.defaults || {};
+    var prefix = meta.prefix || 'MIM-', pad = meta.pad || 4, nextNo = meta.nextNo || '';
     var esc = App.esc;
+
+    function previewNo(val) {
+      var s = String(val || '').trim().toUpperCase().replace(/\s+/g, '');
+      if (!s) return { ok: true, id: '', text: 'Kosongkan untuk otomatis (' + (nextNo ? prefix + nextNo : 'nomor berikutnya') + '), atau isi nomor kartu.' };
+      if (s.indexOf(prefix) === 0) s = s.substring(prefix.length);
+      if (!/^\d{1,12}$/.test(s) || /^0+$/.test(s)) return { ok: false, err: 'Hanya boleh angka lebih dari 0 (bagian ' + prefix + ' sudah otomatis).' };
+      var n = s.replace(/^0+/, '');
+      while (n.length < pad) n = '0' + n;
+      var id = prefix + n;
+      if (S.jamaah[id]) return { ok: false, id: id, err: id + ' sudah dipakai oleh ' + S.jamaah[id].nama };
+      return { ok: true, id: id, text: 'Kartu akan didaftarkan sebagai ' + id };
+    }
 
     function inp(name, label, attr, val, ph) {
       return '<label class="df-field"><span>' + label + '</span><input class="df-input" name="' + name + '"' + (attr || '') +
@@ -813,7 +856,15 @@
       '<form class="df-wrap" novalidate>' +
         // ---------- WAJIB ----------
         '<section class="df-card df-req">' +
-          '<div class="df-card-h"><span class="df-badge">Wajib diisi</span><small>No Jamaah dibuat otomatis</small></div>' +
+          '<div class="df-card-h"><span class="df-badge">Wajib diisi</span><small>No Barcode bisa manual / otomatis</small></div>' +
+          '<label class="df-field" data-f="no_urut"><span>No Barcode / No Jamaah <small style="font-weight:500;color:#64748b">(opsional)</small></span>' +
+            '<div class="df-prefix-wrap"><span class="df-prefix">' + esc(prefix) + '</span>' +
+              '<input class="df-input" name="no_urut" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="12" autocomplete="off"' +
+              (prefillNoUrut ? ' value="' + esc(prefillNoUrut) + '"' : '') +
+              ' placeholder="' + esc(nextNo ? 'Otomatis: ' + nextNo : 'Ketik nomor angka saja') + '">' +
+            '</div>' +
+            '<small class="df-hint" data-no-hint></small>' +
+            '<small class="df-err" data-no-err>Nomor barcode tidak valid</small></label>' +
           '<label class="df-field" data-f="nama"><span>Nama Lengkap <em>*</em></span>' +
             '<input class="df-input df-lg" name="nama" autocapitalize="words" maxlength="100" placeholder="Nama sesuai identitas"' + (prefillNama ? ' value="' + esc(prefillNama) + '"' : '') + '>' +
             '<small class="df-err">Nama lengkap wajib diisi</small></label>' +
@@ -888,10 +939,28 @@
       });
     });
 
+    function syncNoHint() {
+      var pv = previewNo(form.no_urut ? form.no_urut.value : '');
+      var hint = g.querySelector('[data-no-hint]');
+      var err = g.querySelector('[data-no-err]');
+      if (pv.ok) {
+        mark('no_urut', false);
+        if (hint) { hint.textContent = pv.text; hint.classList.toggle('ok', !!pv.id); hint.hidden = false; }
+      } else {
+        if (hint) hint.hidden = true;
+        if (err) err.textContent = pv.err;
+        mark('no_urut', true);
+      }
+      return pv;
+    }
+    if (form.no_urut) form.no_urut.addEventListener('input', syncNoHint);
+    syncNoHint();
+
     function close() { g.remove(); S.sheetOpen = false; focusCatcher(); }
     function mark(name, bad) { var el = g.querySelector('[data-f="' + name + '"]'); if (el) el.classList.toggle('df-invalid', bad); return bad; }
     function validate() {
       var bad = false;
+      if (!syncNoHint().ok) bad = true;
       bad = mark('nama', !form.nama.value.trim()) || bad;
       bad = mark('jenis_kelamin', !form.querySelector('[name=jenis_kelamin]:checked')) || bad;
       var hp = form.no_hp.value.replace(/[\s\-().]/g, '');
@@ -916,11 +985,12 @@
       g.querySelector('[data-gerr]').hidden = true;
       if (!validate()) return;
       var v = App.formValues(form);
+      var pv = previewNo(v.no_urut);
       var data = { nama: v.nama, nama_panggilan: v.nama_panggilan, jenis_kelamin: v.jenis_kelamin, tanggal_lahir: v.tanggal_lahir,
         pekerjaan: v.pekerjaan, no_hp: v.no_hp, desa: v.desa, rt: v.rt, rw: v.rw, kecamatan: v.kecamatan, kota: v.kota,
         provinsi: v.provinsi, no_kk: v.no_kk, alamat: v.alamat, kelompok: v.kelompok || '',
-        kriteria: v.kriteria || '', kode_unik: v.kode_unik || '', catatan: v.catatan };
-      App.confirm('Simpan pendaftaran?', v.nama + ' akan didaftarkan sebagai jamaah baru' + (v.hadir ? ' dan langsung dicatat HADIR.' : '.')).then(function (yes) {
+        kriteria: v.kriteria || '', kode_unik: v.kode_unik || '', no_urut: v.no_urut || '', catatan: v.catatan };
+      App.confirm('Simpan pendaftaran?', v.nama + ' akan didaftarkan sebagai jamaah baru' + (pv.id ? ' dengan No Barcode ' + pv.id : '') + (v.hadir ? ' dan langsung dicatat HADIR.' : '.')).then(function (yes) {
         if (!yes) return;
         var btn = form.querySelector('.df-submit');
         App.busy(btn, App.api('daftarJamaahPetugas', S.sesiId, data, !!v.hadir).then(function (res) {
@@ -932,6 +1002,17 @@
           var j = res.jamaah;
           S.jamaahRaw = (S.jamaahRaw || []).concat([j]);
           applySesiData({ sesi: S.sesi, program: S.program, jamaah: S.jamaahRaw, peserta: Object.keys(S.peserta).concat(res.peserta ? [j[0]] : []) });
+          if (S.formMeta) {
+            var mx = 0;
+            S.jamaahRaw.forEach(function (x) {
+              if (String(x[0] || '').indexOf(prefix) === 0) {
+                var nu = parseInt(String(x[0]).substring(prefix.length), 10);
+                if (!isNaN(nu) && nu > mx) mx = nu;
+              }
+            });
+            var nx = String(mx + 1); while (nx.length < pad) nx = '0' + nx;
+            S.formMeta.nextNo = nx;
+          }
           if (res.hadir) S.records[j[0]] = res.hadir;
           saveSesiCache(); updateCounter();
           if (S.screen === 'list') renderList();

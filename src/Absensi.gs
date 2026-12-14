@@ -101,6 +101,9 @@ function formMetaJamaah_(rows) {
   }
   var desa = common('desa'), kec = common('kecamatan'), kota = common('kota'), prov = common('provinsi');
   return {
+    prefix: ID_PREFIX,
+    pad: ID_PAD,
+    nextNo: nextNoUrut_(),
     fasilitator: namaFasilitatorList_(),
     desa: desa.slice(0, 50), pekerjaan: common('pekerjaan').slice(0, 30),
     defaults: { desa: desa[0] || '', kecamatan: kec[0] || '', kota: kota[0] || '', provinsi: prov[0] || '' }
@@ -128,12 +131,19 @@ function daftarJamaahPetugas(token, idSesi, data, tandaiHadir) {
       kriteria: data.kriteria, kode_unik: data.kode_unik, status: 'Aktif'
     }, false);
     if (rec.kelompok && namaFasilitatorList_().indexOf(rec.kelompok) === -1) rec.kelompok = '';
+    var idManual = formatNoJamaahManual_(data.no_urut);
     return withLock_(function () {
       var rows = readAll_('DATA_JAMAAH');
       var key = dupKey_(rec);
       var dup = rows.filter(function (j) { return dupKey_(j) === key; })[0];
       if (dup) throw new Error('Jamaah ini sudah terdaftar dengan No Jamaah ' + dup.id_jamaah + '. Cari namanya di Input Manual.');
-      rec.id_jamaah = nextId_('DATA_JAMAAH', 'id_jamaah', ID_PREFIX, ID_PAD);
+      if (idManual) {
+        var pemilik = findBy_('DATA_JAMAAH', 'id_jamaah', idManual);
+        if (pemilik) throw new Error('No Jamaah ' + idManual + ' sudah dipakai oleh ' + pemilik.nama + (pemilik.status !== 'Aktif' ? ' (nonaktif)' : '') + '.');
+        rec.id_jamaah = idManual;
+      } else {
+        rec.id_jamaah = nextId_('DATA_JAMAAH', 'id_jamaah', ID_PREFIX, ID_PAD);
+      }
       rec.tanggal_daftar = today_();
       rec.catatan = (rec.catatan ? rec.catatan + ' · ' : '') + 'Didaftarkan petugas ' + s.nama;
       appendRow_('DATA_JAMAAH', rec);

@@ -12,6 +12,31 @@ var JAMAAH_FIELDS = ['nama', 'nama_panggilan', 'jenis_kelamin', 'tanggal_lahir',
 /** ID jamaah = isi barcode. Huruf besar/angka/tanda minus, 4–20 karakter (mis. MIM-0001). */
 function isJamaahId_(id) { return /^[A-Z0-9][A-Z0-9\-]{3,19}$/.test(String(id || '')); }
 
+/**
+ * Ubah input angka manual menjadi No Jamaah lengkap dengan awalan ID_PREFIX
+ * (mis. "45" -> "MIM-0045", "0350" -> "MIM-0350", "1025" -> "MIM-1025").
+ * Mengembalikan '' bila kosong (artinya gunakan nomor otomatis).
+ */
+function formatNoJamaahManual_(noUrut) {
+  var s = clean_(noUrut).toUpperCase().replace(/\s+/g, '');
+  if (!s) return '';
+  if (s.indexOf(ID_PREFIX) === 0) s = s.substring(ID_PREFIX.length);
+  if (!/^\d{1,12}$/.test(s)) {
+    throw new Error('Nomor barcode hanya boleh berisi angka (bagian ' + ID_PREFIX + ' dibuat otomatis).');
+  }
+  var n = s.replace(/^0+/, '');
+  if (!n) throw new Error('Nomor barcode harus lebih besar dari 0.');
+  while (n.length < ID_PAD) n = '0' + n;
+  var id = ID_PREFIX + n;
+  if (!isJamaahId_(id)) throw new Error('Nomor barcode terlalu panjang.');
+  return id;
+}
+
+/** Ambil bagian angka dari ID otomatis berikutnya (mis. "1001" dari "MIM-1001"). */
+function nextNoUrut_() {
+  return nextId_('DATA_JAMAAH', 'id_jamaah', ID_PREFIX, ID_PAD).substring(ID_PREFIX.length);
+}
+
 /** Daftar seluruh jamaah + daftar kelompok (fasilitator). Filter dilakukan di browser. */
 function listJamaah(token) {
   return respond_(function () {
@@ -21,7 +46,7 @@ function listJamaah(token) {
     var desa = {};
     rows.forEach(function (j) { if (j.desa) desa[j.desa] = true; });
     return { rows: rows, kelompok: kelompokList_(rows), fasilitator: namaFasilitatorList_(), thumbs: thumbMap_(),
-             desa: Object.keys(desa).sort(), prefix: ID_PREFIX };
+             desa: Object.keys(desa).sort(), prefix: ID_PREFIX, pad: ID_PAD, nextNo: nextNoUrut_() };
   });
 }
 
@@ -31,17 +56,23 @@ function saveJamaah(token, data) {
     var s = requireAuth_(token, 'pendataan');   // admin & petugas pendataan
     data = data || {};
     var rec = normalizeJamaah_(data, false);
+    var idDariUrut = data.no_urut !== undefined ? formatNoJamaahManual_(data.no_urut) : '';
     return withLock_(function () {
       if (data.id_jamaah) {
         var old = findBy_('DATA_JAMAAH', 'id_jamaah', data.id_jamaah);
         if (!old) throw new Error('Jamaah tidak ditemukan.');
         rec.tanggal_daftar = rec.tanggal_daftar || old.tanggal_daftar;
         if (s.role === 'pendataan') rec.status = old.status;   // aktif/nonaktif hanya oleh admin
-        // Ganti No Jamaah (isi barcode) — khusus admin; riwayat absensi, foto & laporan ikut pindah.
-        var noBaru = clean_(data.no_jamaah_baru).toUpperCase().replace(/\s+/g, '');
+        // Ganti No Jamaah (isi barcode) — admin bebas, pendataan hanya angka dengan prefix otomatis.
+        var noBaru = '';
+        if (idDariUrut) {
+          noBaru = idDariUrut;
+        } else if (clean_(data.no_jamaah_baru)) {
+          if (s.role !== 'admin') throw new Error('Petugas hanya bisa mengisi angka nomor barcode (bagian ' + ID_PREFIX + ' otomatis).');
+          noBaru = clean_(data.no_jamaah_baru).toUpperCase().replace(/\s+/g, '');
+        }
         var idAkhir = data.id_jamaah;
         if (noBaru && noBaru !== data.id_jamaah) {
-          if (s.role !== 'admin') throw new Error('Hanya admin yang bisa mengganti No Jamaah.');
           gantiNoJamaah_(data.id_jamaah, noBaru);
           logActivity_(s.username, s.role, 'Ganti No Jamaah ' + data.id_jamaah + ' → ' + noBaru + ' (' + rec.nama + ')');
           idAkhir = noBaru;
@@ -50,7 +81,13 @@ function saveJamaah(token, data) {
         logActivity_(s.username, s.role, 'Edit jamaah ' + idAkhir + ' (' + rec.nama + ')');
         return strip_(saved);
       }
-      rec.id_jamaah = nextId_('DATA_JAMAAH', 'id_jamaah', ID_PREFIX, ID_PAD);
+      if (idDariUrut) {
+        var pemilik = findBy_('DATA_JAMAAH', 'id_jamaah', idDariUrut);
+        if (pemilik) throw new Error('No Jamaah ' + idDariUrut + ' sudah dipakai oleh ' + pemilik.nama + (pemilik.status !== 'Aktif' ? ' (nonaktif)' : '') + '.');
+        rec.id_jamaah = idDariUrut;
+      } else {
+        rec.id_jamaah = nextId_('DATA_JAMAAH', 'id_jamaah', ID_PREFIX, ID_PAD);
+      }
       rec.tanggal_daftar = rec.tanggal_daftar || today_();
       if (s.role === 'pendataan') rec.status = 'Aktif';
       appendRow_('DATA_JAMAAH', rec);
@@ -66,7 +103,8 @@ function saveJamaah(token, data) {
  */
 function gantiNoJamaah_(lama, baru) {
   if (!isJamaahId_(baru)) throw new Error('Format No Jamaah tidak valid (huruf besar, angka, tanda -, 4–20 karakter, mis. MIM-0150).');
-  if (findBy_('DATA_JAMAAH', 'id_jamaah', baru)) throw new Error('No Jamaah ' + baru + ' sudah dipakai jamaah lain.');
+  var pemilik = findBy_('DATA_JAMAAH', 'id_jamaah', baru);
+  if (pemilik) throw new Error('No Jamaah ' + baru + ' sudah dipakai oleh ' + pemilik.nama + (pemilik.status !== 'Aktif' ? ' (nonaktif)' : '') + '.');
   ['DATA_JAMAAH', 'ABSENSI', 'FOTO_JAMAAH', 'LAPORAN_FASILITATOR'].forEach(function (t) {
     var col = SCHEMA[t].indexOf('id_jamaah') + 1;
     if (!col) return;
