@@ -237,7 +237,7 @@ function rekapPertemuan(token, idProgram, idSesi) {
     var katFasil = {};
     readAll_('FASILITATOR').forEach(function (f) { katFasil[f.nama] = f.kategori || ''; });
     function kriteriaOf(j, tgl) {
-      if (j && (j.kriteria === 'Ibu-ibu' || j.kriteria === 'Bapak-bapak' || j.kriteria === 'Anak-anak')) return j.kriteria;
+      if (j && (j.kriteria === 'Ibu-ibu' || j.kriteria === 'Bapak-bapak' || j.kriteria === 'Remaja' || j.kriteria === 'Anak-anak')) return j.kriteria;
       var k = j && katFasil[j.kelompok];
       if (k === 'Remaja & Anak') return 'Anak-anak';
       if (j && j.tanggal_lahir) {
@@ -263,11 +263,12 @@ function rekapPertemuan(token, idProgram, idSesi) {
       var hadir = per[s.id_sesi], ids = Object.keys(hadir);
       var r = { id_sesi: s.id_sesi, tanggal: s.tanggal, hari: HARI[new Date(s.tanggal + 'T12:00:00Z').getUTCDay()], jam: s.jam_mulai || '',
                 keterangan: s.keterangan || '', status: s.status, berlangsung: s.status === 'Dibuka',
-                total: ids.length, ibu: 0, bapak: 0, anak: 0, dewasa: 0, tanpaKategori: 0, barcode: 0, tanpaBarcode: 0, kelompok: 0 };
+                total: ids.length, ibu: 0, bapak: 0, remaja: 0, anak: 0, dewasa: 0, tanpaKategori: 0, barcode: 0, tanpaBarcode: 0, kelompok: 0 };
       var kel = {};
       ids.forEach(function (id) {
         var j = db.jamaah[id], kr = kriteriaOf(j, s.tanggal);
         if (kr === 'Anak-anak') r.anak++;
+        else if (kr === 'Remaja') r.remaja++;
         else if (kr === 'Ibu-ibu') { r.ibu++; r.dewasa++; }
         else if (kr === 'Bapak-bapak') { r.bapak++; r.dewasa++; }
         else if (kr === 'Dewasa') r.dewasa++;
@@ -309,7 +310,7 @@ function rekapPertemuan(token, idProgram, idSesi) {
         total: pop, aktif: kat.aktif.length, aktifPct: pct(kat.aktif.length), sedang: kat.sedang.length, sedangPct: pct(kat.sedang.length),
         tidak: kat.tidak.length, tidakPct: pct(kat.tidak.length), batas: BATAS_AKTIF,
         pertemuan: rows.length, ditutup: rows.length - rows.filter(function (r) { return r.berlangsung; }).length, berlangsung: rows.filter(function (r) { return r.berlangsung; }).length,
-        rataHadir: avg('total'), rataIbu: avg('ibu'), rataBapak: avg('bapak'), rataAnak: avg('anak'), rataDewasa: avg('dewasa'),
+        rataHadir: avg('total'), rataIbu: avg('ibu'), rataBapak: avg('bapak'), rataRemaja: avg('remaja'), rataAnak: avg('anak'), rataDewasa: avg('dewasa'),
         rataBarcode: avg('barcode'), pctBarcode: totalHadir ? Math.round(totalBarcode / totalHadir * 100) : 0,
         rataKelompok: avg('kelompok'), daftar: kat
       },

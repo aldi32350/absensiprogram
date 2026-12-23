@@ -11,6 +11,7 @@
       <option value="">Semua kriteria</option>
       <option value="Ibu-ibu">Ibu-ibu</option>
       <option value="Bapak-bapak">Bapak-bapak</option>
+      <option value="Remaja">Remaja</option>
       <option value="Anak-anak">Anak-anak</option>
       <option value="__none">(Kriteria belum diisi)</option>
     </select>
@@ -72,7 +73,7 @@
     { k: 'catatan', l: 'Catatan', ket: 'Catatan bebas.', alias: ['catatan', 'keterangan', 'ket'] },
     { k: 'kelompok', l: 'Fasilitator', ket: 'Nama fasilitator pendamping (opsional, mis. Khansa & Silma). Nama baru otomatis masuk menu Fasilitator.', alias: ['fasilitator', 'kelompok', 'halaqah', 'kelompok halaqah', 'grup'] },
     { k: 'tanggal_daftar', l: 'Tanggal Daftar', text: 1, ket: 'Format dd/mm/yyyy. Kosong = tanggal import.', alias: ['tanggal daftar', 'tgl daftar'] },
-    { k: 'kriteria', l: 'Kriteria', ket: 'Ibu-ibu, Bapak-bapak, atau Anak-anak (opsional).', alias: ['kriteria', 'kategori', 'golongan'] },
+    { k: 'kriteria', l: 'Kriteria', ket: 'Ibu-ibu, Bapak-bapak, Remaja, atau Anak-anak (opsional).', alias: ['kriteria', 'kategori', 'golongan'] },
     { k: 'kode_unik', l: 'Kode Unik (Bin/Binti)', text: 1, ket: 'Identitas bin/binti atau kode pembeda keluarga (opsional, mis. bin Ahmad).', alias: ['kode unik bin binti', 'kode unik', 'code unik', 'bin binti', 'bin', 'binti'] }
   ];
 
@@ -230,7 +231,7 @@
       '<label class="field"><span>Jenis kelamin *</span><select class="input" name="jenis_kelamin" required>' +
         '<option value="">— pilih —</option><option value="L">Ikhwan</option><option value="P">Akhwat</option></select></label>' +
       '<label class="field"><span>Kriteria</span><select class="input" name="kriteria">' +
-        '<option value="">— pilih —</option><option value="Ibu-ibu">Ibu-ibu</option><option value="Bapak-bapak">Bapak-bapak</option><option value="Anak-anak">Anak-anak</option></select></label>' +
+        '<option value="">— pilih —</option><option value="Ibu-ibu">Ibu-ibu</option><option value="Bapak-bapak">Bapak-bapak</option><option value="Remaja">Remaja</option><option value="Anak-anak">Anak-anak</option></select></label>' +
       f('kode_unik', 'Kode Unik (Bin / Binti)', 'maxlength="60" placeholder="mis. bin Ahmad / binti Siti"') +
       f('tanggal_lahir', 'Tanggal lahir', 'type="date"') +
       f('pekerjaan', 'Pekerjaan', 'list="jmPekerjaanList"') +
@@ -326,7 +327,8 @@
             if (kriteriaManual) return;
             var u = usia(form.tanggal_lahir ? form.tanggal_lahir.value : '');
             var jk = form.jenis_kelamin ? form.jenis_kelamin.value : '';
-            if (u !== '' && u < 17) form.kriteria.value = 'Anak-anak';
+            if (u !== '' && u < 13) form.kriteria.value = 'Anak-anak';
+            else if (u !== '' && u < 17) form.kriteria.value = 'Remaja';
             else if (jk === 'P') form.kriteria.value = 'Ibu-ibu';
             else if (jk === 'L') form.kriteria.value = 'Bapak-bapak';
           }

@@ -288,7 +288,7 @@ describe('Absensi Jamaah — Integration Test Lokal (Tahap 1)', () => {
     assert.equal(updatedRow.status, 'Izin');
   });
 
-  it('7. Kriteria (Ibu-ibu/Bapak-bapak/Anak-anak) & Kode Unik (Bin/Binti)', async () => {
+  it('7. Kriteria (Ibu-ibu/Bapak-bapak/Remaja/Anak-anak) & Kode Unik (Bin/Binti)', async () => {
     const jIbu = await callApi('saveJamaah', adminToken, {
       nama: 'Siti Fatimah',
       jenis_kelamin: 'P',
@@ -308,10 +308,11 @@ describe('Absensi Jamaah — Integration Test Lokal (Tahap 1)', () => {
     assert.equal(jBad.ok, false);
 
     const impKr = await callApi('importJamaah', adminToken, [
-      { nama: 'Ahmad Rifai', jenis_kelamin: 'L', desa: 'Depok', kriteria: 'bapak', kode_unik: 'bin Umar' }
+      { nama: 'Ahmad Rifai', jenis_kelamin: 'L', desa: 'Depok', kriteria: 'bapak', kode_unik: 'bin Umar' },
+      { nama: 'Remaja Uji', jenis_kelamin: 'L', desa: 'Depok', kriteria: 'remaja' }
     ]);
     assert.equal(impKr.ok, true);
-    assert.equal(impKr.data.added, 1);
+    assert.equal(impKr.data.added, 2);
 
     const list = await callApi('listJamaah', adminToken);
     const foundIbu = list.data.rows.find(j => j.id_jamaah === jIbu.data.id_jamaah);
@@ -320,6 +321,7 @@ describe('Absensi Jamaah — Integration Test Lokal (Tahap 1)', () => {
     assert.equal(foundIbu.kode_unik, 'binti Hasan');
     assert.equal(foundBpk.kriteria, 'Bapak-bapak');
     assert.equal(foundBpk.kode_unik, 'bin Umar');
+    assert.equal(list.data.rows.find(j => j.nama === 'Remaja Uji').kriteria, 'Remaja');
 
     const sd = await callApi('getSesiData', petugasToken, sesiId);
     assert.equal(sd.ok, true);
