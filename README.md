@@ -43,7 +43,7 @@ absensi-jamaah/
 │   ├── Profil.gs           ← profil yayasan & teks kartu (sheet PENGATURAN)
 │   ├── styles.html  scripts.html
 │   ├── index-admin.html  index-petugas.html  login-admin.html  login-petugas.html
-│   └── dashboard.html  jamaah.html  program.html  petugas.html  kartu.html  rekap.html  profil.html  absensi.html
+│   └── dashboard.html  jamaah.html  program.html  petugas.html  kartu.html  kehadiran.html  rekap.html  profil.html  absensi.html
 └── dev/server.js           ← server lokal tiruan Apps Script (hanya untuk pengembangan)
 ```
 
@@ -209,7 +209,7 @@ Setiap aksi yang mengubah data selalu memunculkan pop-up **Ya / Tidak**. **Ya** 
 - **Program & Sesi**: CRUD, buka/tutup sesi, Buka Sesi Hari Ini.
 - **Petugas**: CRUD, program yang ditangani, reset PIN, aktif/nonaktif.
 - **Kartu Jamaah**: potret 54 × 85,6 mm, **9 per A4**. Berisi logo, judul, nama lembaga, **QR** (atau CODE128) berisi No Jamaah, tagline, pil No Jamaah, dan Instagram. Semua teks diambil dari Profil Yayasan.
-- **Rekap & Laporan**: per sesi, program, jamaah, dan petugas. Ada koreksi absensi (tercatat di LOG) dan export CSV/Excel/PDF/Drive.
+- **Rekap & Laporan**: Gambaran Besar (bulan × pekan, semua program) dan Keaktifan Jamaah (peringkat, frekuensi hadir, riwayat per nama) dari `dataKehadiran` + `kehadiran.html`; lalu per pertemuan, sesi, program, jamaah, dan petugas. Ada koreksi absensi (tercatat di LOG) dan export CSV/Excel/PDF/Drive.
 - **Profil Yayasan**: logo, nama, singkatan, lembaga, alamat, kontak, Instagram, teks kartu, jenis kode, dan opsi tampilkan nama. Ada pratinjau kartu langsung.
   - **Logo disimpan sesuai format aslinya.** PNG tetap PNG, dan latar transparan tetap transparan. PNG kecil disimpan utuh; yang besar diperkecil tetapi tetap PNG.
   - **Logo otomatis menjadi ikon tab browser (favicon).** Saat profil disimpan, salinan logo dibuat di Google Drive (folder *Rekap Absensi Jamaah*) dengan akses "siapa pun yang punya link bisa melihat", lalu dipakai `setFaviconUrl`. Kalau ingin ikon lain, isi kolom **Ikon tab browser** dengan URL https://…png.

@@ -220,10 +220,17 @@
     App.modal({
       title: title + ' · ' + list.length,
       okText: 'Tutup', cancelText: false,
-      html: '<p class="muted" style="margin:0 0 8px">' + App.esc(App.$('#dfInfo').textContent) + '</p>' +
+      onOpen: function (wrap) {
+        wrap.addEventListener('click', function (e) {
+          var b = e.target.closest('[data-riwayat]'); if (!b) return;
+          wrap.querySelector('[data-act="yes"]').click();
+          Admin.go('rekap', { riwayat: b.dataset.riwayat, program: F.program, dari: F.dari, sampai: F.sampai });
+        });
+      },
+      html: '<p class="muted" style="margin:0 0 8px">' + App.esc(App.$('#dfInfo').textContent) + ' · klik nama untuk melihat riwayatnya</p>' +
         '<div class="table-wrap" style="max-height:60vh;box-shadow:none"><table class="table"><thead><tr><th>No Jamaah</th><th>Nama</th><th>Desa</th><th style="text-align:right">Hadir</th></tr></thead><tbody>' +
         (list.length ? list.map(function (x) {
-          return '<tr><td class="mono">' + App.esc(x[0]) + '</td><td><b>' + App.esc(x[1]) + '</b></td><td>' + App.esc(x[2] || '–') + '</td><td class="mono" style="text-align:right">' + x[3] + '×</td></tr>';
+          return '<tr><td class="mono">' + App.esc(x[0]) + '</td><td><button type="button" class="kh-link" data-riwayat="' + App.esc(x[0]) + '">' + App.esc(x[1]) + '</button></td><td>' + App.esc(x[2] || '–') + '</td><td class="mono" style="text-align:right">' + x[3] + '×</td></tr>';
         }).join('') : '<tr><td colspan="4" class="empty">Tidak ada.</td></tr>') + '</tbody></table></div>'
     });
   }

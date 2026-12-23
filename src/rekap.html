@@ -1,7 +1,9 @@
 <!-- rekap.html — rekap per sesi / program / jamaah / petugas, koreksi absensi, export CSV/Excel/PDF/Drive -->
 <section id="view-rekap" hidden>
   <div class="seg rk-tabs" role="tablist">
-    <button data-rt="pertemuan" aria-pressed="true"><i data-lucide="calendar-days"></i>Per Pertemuan</button>
+    <button data-rt="gambaran" aria-pressed="true"><i data-lucide="layout-grid"></i>Gambaran Besar</button>
+    <button data-rt="peringkat"><i data-lucide="trophy"></i>Keaktifan Jamaah</button>
+    <button data-rt="pertemuan"><i data-lucide="calendar-days"></i>Per Pertemuan</button>
     <button data-rt="sesi"><i data-lucide="calendar-check"></i>Per Sesi</button>
     <button data-rt="program"><i data-lucide="calendar-range"></i>Per Program</button>
     <button data-rt="jamaah"><i data-lucide="user"></i>Per Jamaah</button>
@@ -9,6 +11,9 @@
   </div>
 
   <div class="toolbar" id="rkFilter">
+    <select class="input" id="khProgram" data-for="gambaran peringkat"><option value="">Semua program</option></select>
+    <label class="rk-date" data-for="gambaran peringkat"><span>Dari</span><input class="input" type="date" id="khDari"></label>
+    <label class="rk-date" data-for="gambaran peringkat"><span>Sampai</span><input class="input" type="date" id="khSampai"></label>
     <select class="input" id="rkProgram" data-for="pertemuan sesi program"></select>
     <select class="input" id="rkSesi" data-for="pertemuan sesi" style="flex:1 1 260px;max-width:360px"></select>
     <div class="input-wrap search" data-for="jamaah">
@@ -33,7 +38,7 @@
     autotable: 'https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js'
   };
   var RK_PAGE = 100;
-  var S = { tab: 'pertemuan', meta: null, sesiList: [], title: '', tables: [], last: null, limit: 100 };
+  var S = { tab: 'gambaran', meta: null, sesiList: [], title: '', tables: [], last: null, limit: 100 };
 
   /* ---------------- Util tampilan ---------------- */
   function pctCell(p) {
@@ -67,6 +72,9 @@
         return '<option value="' + App.esc(p.id) + '">' + App.esc(p.nama) + (p.status !== 'Aktif' ? ' (selesai)' : '') + '</option>';
       }).join('');
       if (cur) $('#rkProgram').value = cur;
+      var kh = $('#khProgram').value;
+      $('#khProgram').innerHTML = '<option value="">Semua program</option>' + $('#rkProgram').innerHTML;
+      $('#khProgram').value = kh;
       $('#rkJamaahList').innerHTML = m.jamaah.map(function (j) {
         return '<option value="' + App.esc(j[1] + ' · ' + j[0]) + '">' + App.esc((j[2] || '') + (j[3] !== 'Aktif' ? ' · nonaktif' : '')) + '</option>';
       }).join('');
@@ -98,11 +106,23 @@
     return hit.length === 1 ? hit[0][0] : '';
   }
 
+  /* ---------------- Gambaran Besar & Keaktifan Jamaah (kehadiran.html) ---------------- */
+  function isKh() { return S.tab === 'gambaran' || S.tab === 'peringkat'; }
+  function renderKh() {
+    var f = { program: $('#khProgram').value, dari: $('#khDari').value, sampai: $('#khSampai').value };
+    var r = Kehadiran[S.tab]($('#rkOut'), f);
+    S.title = r.title; S.tables = r.tables;
+    Admin.setSubtitle(r.sub);
+    App.icons();
+  }
+
   /* ---------------- Render per tab ---------------- */
   function run() {
     S.limit = RK_PAGE;
     var p;
-    if (S.tab === 'pertemuan') {
+    if (isKh()) {
+      p = Kehadiran.load().then(function () { if (isKh()) renderKh(); });
+    } else if (S.tab === 'pertemuan') {
       if (!$('#rkProgram').value) return App.toast('Pilih program dulu.', 'warn');
       p = App.api('rekapPertemuan', $('#rkProgram').value, $('#rkSesi').value).then(renderPertemuan);
     } else if (S.tab === 'sesi') {
@@ -404,6 +424,7 @@
   }
   $('#rkOut').addEventListener('click', function (e) {
     var b;
+    if (isKh()) return Kehadiran.klik(e);
     if ((b = e.target.closest('[data-edit]'))) koreksi(b.dataset.edit);
     else if ((b = e.target.closest('[data-del]'))) hapus(b.dataset.del);
     else if ((b = e.target.closest('[data-mark]'))) tandai(b.dataset.mark);
@@ -481,6 +502,7 @@
   App.$$('.rk-tabs [data-rt]').forEach(function (b) {
     b.addEventListener('click', function () {
       var dari = S.tab; S.tab = b.dataset.rt; S.tables = []; S.limit = RK_PAGE; syncFilter();
+      if (isKh()) return Kehadiran.siap() ? renderKh() : run();
       if ((dari === 'pertemuan') !== (S.tab === 'pertemuan') && (S.tab === 'pertemuan' || S.tab === 'sesi')) {
         if (S.tab === 'pertemuan') $('#rkSesi').value = '';
         loadSesiOptions().then(function () { if (S.tab === 'pertemuan' || (S.tab === 'sesi' && $('#rkSesi').value)) run(); });
@@ -491,6 +513,7 @@
       if (S.tab === 'petugas' || S.tab === 'pertemuan') run();
     });
   });
+  ['#khProgram', '#khDari', '#khSampai'].forEach(function (id) { $(id).addEventListener('change', function () { if (Kehadiran.siap()) renderKh(); }); });
   $('#rkProgram').addEventListener('change', function () { loadSesiOptions().then(function () { if (S.tab === 'sesi' || S.tab === 'pertemuan') run(); }); });
   $('#rkSesi').addEventListener('change', run);
   $('#rkGo').addEventListener('click', run);
@@ -516,15 +539,20 @@
         if (arg && arg.jamaah) {                       // dari Detail Jamaah → langsung rekap per jamaah
           S.tab = 'jamaah'; syncFilter();
           $('#rkJamaah').value = (arg.nama || '') + ' · ' + arg.jamaah;
-          $('#rkDari').value = '';
+          $('#rkDari').value = S.meta.sesiPertama || '';   // seluruh riwayat, bukan hanya bulan berjalan
           return run();
+        }
+        if (arg && arg.riwayat) {                      // dari Dashboard / Detail Jamaah → riwayat kehadiran satu jamaah
+          S.tab = 'peringkat'; syncFilter();
+          $('#khProgram').value = arg.program || ''; $('#khDari').value = arg.dari || ''; $('#khSampai').value = arg.sampai || '';
+          return Kehadiran.load().then(function () { renderKh(); Kehadiran.riwayatId(arg.riwayat); });
         }
         if (arg && arg.sesi) {
           S.tab = 'sesi'; syncFilter();
           $('#rkProgram').value = arg.program;
           return loadSesiOptions().then(function () { $('#rkSesi').value = arg.sesi; run(); });
         }
-        if ((S.tab === 'sesi' && $('#rkSesi').value) || S.tab === 'pertemuan') run();
+        if ((S.tab === 'sesi' && $('#rkSesi').value) || S.tab === 'pertemuan' || isKh()) run();
       }).catch(function (e) { App.toast(e.message, 'err'); }).finally(function () { App.loading(false); });
     }
   });

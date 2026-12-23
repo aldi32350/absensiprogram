@@ -56,6 +56,9 @@ Buka `…/exec?page=admin` di laptop, lalu login dengan username + password.
   - **Sedang** = 1–2 pertemuan
   - **Tidak Aktif** = 0 pertemuan
 - **Rekap & Laporan**:
+  - **Gambaran Besar**: jumlah hadir semua pertemuan dalam satu layar, disusun per bulan dan pekan (pekan 1 = tanggal 1–7, pekan 2 = 8–14, dst.). Klik tanggal untuk melihat siapa saja yang hadir.
+  - **Keaktifan Jamaah**: peringkat dari yang paling rajin. Tombol seperti *12× · 3 org* menyaring menurut jumlah hadir. Klik nama untuk melihat riwayat: total hadir dan rincian tanggal per bulan dan tahun. Pencarian mengenali RT, misalnya *Yani RT 4*.
+  - Keduanya bisa disaring menurut program dan tanggal. Hadir di beberapa program pada tanggal yang sama dihitung 1×.
   - Per Sesi: daftar hadir dan tidak hadir.
   - Per Program: persentase tiap jamaah.
   - Per Jamaah: riwayat satu jamaah.

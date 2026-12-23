@@ -446,4 +446,26 @@ describe('Absensi Jamaah — Integration Test Lokal (Tahap 1)', () => {
     });
     assert.equal(pBypass.ok, false);
   });
+
+  it('9. Data Gambaran Besar & Keaktifan Jamaah (dataKehadiran)', async () => {
+    const r = await callApi('dataKehadiran', adminToken);
+    assert.equal(r.ok, true);
+    const d = r.data;
+    assert.equal(d.hadir.length, d.jamaah.length);
+
+    const iSesi = d.sesi.findIndex(s => s[0] === sesiId);
+    const iUji = d.jamaah.findIndex(j => j[0] === 'MIM-0001');
+    assert.ok(iSesi >= 0 && iUji >= 0);
+    assert.deepEqual(d.hadir[iUji].filter(i => i === iSesi), [iSesi], 'hadir di sesi uji tercatat tepat satu kali');
+
+    // Jumlah hadir per sesi harus sama dengan rekap per sesi (Izin/Alpa tidak ikut).
+    const rek = await callApi('rekapSesi', adminToken, sesiId);
+    assert.equal(d.hadir.filter(h => h.includes(iSesi)).length, rek.data.ringkas.Hadir);
+
+    for (const tok of [petugasToken, pendataanToken, fasilToken]) {
+      const x = await callApi('dataKehadiran', tok);
+      assert.equal(x.ok, false);
+      assert.equal(x.code, 'FORBIDDEN');
+    }
+  });
 });

@@ -389,7 +389,7 @@
       '<div class="row" style="margin-top:16px">' +
         '<button class="btn primary sm" data-d="edit"><i data-lucide="pencil"></i> Edit data &amp; foto</button>' +
         (Admin.role === 'admin' ? '<button class="btn sm" data-d="kartu"><i data-lucide="id-card"></i> Cetak kartu</button>' +
-          '<button class="btn sm" data-d="rekap"><i data-lucide="chart-column"></i> Rekap kehadiran</button>' +
+          '<button class="btn sm" data-d="rekap"><i data-lucide="calendar-check"></i> Riwayat kehadiran</button>' +
           '<button class="btn sm btn-hapus" data-d="hapus"><i data-lucide="trash-2"></i> Hapus</button>' : '') + '</div>';
     App.modal({
       title: 'Detail Jamaah', html: html, okText: 'Tutup', cancelText: false,
@@ -401,7 +401,7 @@
           if (b.dataset.d === 'edit') openForm(j);
           else if (b.dataset.d === 'hapus') hapus(j);
           else if (b.dataset.d === 'kartu') Admin.go('kartu', { ids: [j.id_jamaah] });
-          else Admin.go('rekap', { jamaah: j.id_jamaah, nama: j.nama });
+          else Admin.go('rekap', { riwayat: j.id_jamaah });
         });
         if (th) App.api('getFotoJamaah', j.id_jamaah).then(function (full) {   // foto besar dari Drive (privat)
           var box = wrap.querySelector('[data-dfoto] img'); if (box && full) box.src = full;

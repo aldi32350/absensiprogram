@@ -358,6 +358,46 @@ function rekapJamaah(token, idJamaah, dari, sampai) {
   });
 }
 
+/**
+ * Bahan tab "Gambaran Besar" & "Keaktifan Jamaah": seluruh kehadiran (hanya HADIR) dalam bentuk ringkas.
+ * Dikirim sekali, lalu filter program/tanggal, peringkat, dan riwayat dihitung di browser (kehadiran.html).
+ *   programs[].peserta : null = semua jamaah aktif, atau daftar indeks jamaah
+ *   sesi[]   : [id_sesi, indeks program, tanggal, jam_mulai, status]
+ *   jamaah[] : [id_jamaah, nama, nama_panggilan, desa, rt, aktif 1/0]
+ *   hadir[j] : daftar indeks sesi yang dihadiri jamaah ke-j
+ */
+function dataKehadiran(token) {
+  return respond_(function () {
+    requireAuth_(token, 'admin');
+    var db = loadRekapDb_();
+    var iProg = {}, iSesi = {}, iJamaah = {};
+    db.programList.forEach(function (p, i) { iProg[p.id_program] = i; });
+    db.sesi.forEach(function (s, i) { iSesi[s.id_sesi] = i; });
+    db.jamaahList.forEach(function (j, i) { iJamaah[j.id_jamaah] = i; });
+    var hadir = db.jamaahList.map(function () { return []; }), sudah = {};
+    db.absensi.forEach(function (a) {
+      var s = iSesi[a.id_sesi], j = iJamaah[a.id_jamaah], k = j + ':' + s;
+      if (a.status !== 'Hadir' || s === undefined || j === undefined || sudah[k]) return;
+      sudah[k] = true;
+      hadir[j].push(s);
+    });
+    return {
+      today: today_(),
+      programs: db.programList.map(function (p) {
+        return { id: p.id_program, nama: p.nama_program, status: p.status,
+                 peserta: splitList_(p.kelompok_peserta).length ? db.pesertaIds(p.id_program).map(function (id) { return iJamaah[id]; }) : null };
+      }),
+      sesi: db.sesi.map(function (s) {
+        return [s.id_sesi, iProg[s.id_program] === undefined ? -1 : iProg[s.id_program], s.tanggal, s.jam_mulai || '', s.status];
+      }),
+      jamaah: db.jamaahList.map(function (j) {
+        return [j.id_jamaah, j.nama, j.nama_panggilan || '', j.desa || '', j.rt || '', j.status === 'Aktif' ? 1 : 0];
+      }),
+      hadir: hadir
+    };
+  });
+}
+
 /** Per petugas: jumlah data yang dicatat dalam periode (berdasarkan tanggal sesi). */
 function rekapPetugas(token, dari, sampai) {
   return respond_(function () {
@@ -392,7 +432,10 @@ function rekapPetugas(token, dari, sampai) {
 function rekapMeta(token) {
   return respond_(function () {
     requireAuth_(token, 'admin');
+    var pertama = '';
+    readAll_('SESI').forEach(function (s) { if (s.tanggal && (!pertama || s.tanggal < pertama)) pertama = s.tanggal; });
     return {
+      sesiPertama: pertama,
       programs: readAll_('PROGRAM').map(function (p) { return { id: p.id_program, nama: p.nama_program, status: p.status }; }),
       jamaah: readAll_('DATA_JAMAAH').map(function (j) { return [j.id_jamaah, j.nama, j.desa, j.status]; })
     };

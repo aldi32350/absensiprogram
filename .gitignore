@@ -4,3 +4,4 @@ node_modules/
 .clasprc.json
 .env
 *.tmp
+database/

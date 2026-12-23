@@ -1,0 +1,327 @@
+<!-- kehadiran.html — gambaran besar kehadiran (bulan × pekan), peringkat keaktifan, dan riwayat per jamaah.
+     Ditampilkan sebagai tab di menu Rekap & Laporan (rekap.html). -->
+<script>
+/*
+ * Data diambil sekali lewat dataKehadiran(), lalu semua filter dihitung di browser (tanpa memuat ulang).
+ * Aturan hitung (sama dengan Dashboard):
+ *   - 1 pertemuan = 1 tanggal. Hadir di beberapa program pada tanggal yang sama = 1× hadir.
+ *   - Pertemuan yang dihitung: tanggalnya sudah lewat / hari ini, dan ada yang hadir atau sesinya sudah ditutup.
+ *   - Pekan ke-n dalam bulan: tanggal 1–7 = pekan 1, 8–14 = pekan 2, dst.
+ */
+window.Kehadiran = (function () {
+  var esc = App.esc;
+  var BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+  var PEKAN = ['1–7', '8–14', '15–21', '22–28', '29–akhir'];
+  var LIMIT = 100, MAKS_CHIP = 14;
+  var D = null;                                                  // data mentah dari server
+  var V = null;                                                  // hasil hitung untuk filter yang aktif
+  var P = { cari: '', urut: 'rajin', min: null, max: null, limit: LIMIT };   // tampilan tab peringkat
+
+  function pekanKe(t) { return Math.ceil(+t.substring(8, 10) / 7); }
+  function namaBulan(ym) { return BULAN[+ym.substring(5, 7) - 1] + ' ' + ym.substring(0, 4); }
+  function tglHari(t) { return App.tgl(t, true).replace(/ \d{4}$/, ''); }
+  function tglAngka(t) { var p = t.split('-'); return p[2] + '/' + p[1] + '/' + p[0]; }
+  function satu(n) { return String(Math.round(n * 10) / 10).replace('.', ','); }
+  function rata(list) { var s = 0; list.forEach(function (x) { s += x.hadir.length; }); return list.length ? s / list.length : 0; }
+  function unik(list) { var u = {}; list.forEach(function (x) { x.hadir.forEach(function (i) { u[i] = true; }); }); return Object.keys(u).length; }
+  function alamat(j) { return [j.desa, j.rt ? 'RT ' + (+j.rt || j.rt) : ''].filter(String).join(' · '); }
+
+  /* ---------------- Data ---------------- */
+  function load() {
+    return App.api('dataKehadiran').then(function (d) {
+      D = d;
+      D.jamaah = d.jamaah.map(function (r) { return { id: r[0], nama: r[1], panggilan: r[2], desa: r[3], rt: r[4], aktif: !!r[5] }; });
+      D.sesi = d.sesi.map(function (r) { return { id: r[0], prog: r[1], tanggal: r[2], jam: r[3], status: r[4] }; });
+      return D.programs;
+    });
+  }
+  function siap() { return !!D; }
+
+  /** Hitung ulang untuk filter { program, dari, sampai } (kosong = semua). */
+  function saring(f) {
+    var dari = f.dari || '', sampai = f.sampai || '';
+    if (dari && sampai && dari > sampai) { var x = dari; dari = sampai; sampai = x; }
+    var progIdx = -1;
+    D.programs.forEach(function (p, i) { if (p.id === f.program) progIdx = i; });
+
+    var ikut = {}, per = {};
+    D.sesi.forEach(function (s, i) {
+      if ((progIdx !== -1 && s.prog !== progIdx) || (dari && s.tanggal < dari) || (sampai && s.tanggal > sampai) || s.tanggal > D.today) return;
+      ikut[i] = true;
+      var t = per[s.tanggal] = per[s.tanggal] || { tanggal: s.tanggal, sesi: [], hadir: [], tutup: false, live: false };
+      t.sesi.push({ s: s, hadir: [] });
+      s._pos = t.sesi.length - 1;
+      if (s.status === 'Ditutup') t.tutup = true;
+      else if (s.tanggal === D.today) t.live = true;
+    });
+    var hadirJ = D.hadir.map(function (list, j) {
+      var tg = {};
+      list.forEach(function (i) {
+        if (!ikut[i]) return;
+        var s = D.sesi[i], t = per[s.tanggal];
+        t.sesi[s._pos].hadir.push(j);
+        if (!tg[s.tanggal]) { tg[s.tanggal] = []; t.hadir.push(j); }
+        tg[s.tanggal].push(s.prog);
+      });
+      return tg;
+    });
+    var temu = Object.keys(per).sort().map(function (k) { return per[k]; })
+      .filter(function (t) { return t.hadir.length || t.tutup; });
+
+    // Peringkat: semua yang pernah hadir + peserta (jamaah aktif) yang belum pernah hadir.
+    var peserta = {}, daftarPeserta = progIdx !== -1 ? D.programs[progIdx].peserta : null;
+    if (daftarPeserta) daftarPeserta.forEach(function (i) { peserta[i] = true; });
+    var rows = [];
+    D.jamaah.forEach(function (j, i) {
+      var tgl = Object.keys(hadirJ[i]).sort();
+      if (!tgl.length && !(j.aktif && (!daftarPeserta || peserta[i]))) return;
+      rows.push({ i: i, j: j, n: tgl.length, tgl: tgl, prog: hadirJ[i], akhir: tgl[tgl.length - 1] || '',
+                  teks: ' ' + App.norm([j.nama, j.panggilan, j.id, j.desa].join(' ')) });
+    });
+    rows.sort(function (a, b) { return b.n - a.n || a.j.nama.localeCompare(b.j.nama); });
+    rows.forEach(function (r, k) { r.rank = k && rows[k - 1].n === r.n ? rows[k - 1].rank : k + 1; });   // jumlah sama = peringkat sama
+
+    var progSet = {};
+    temu.forEach(function (t) { t.sesi.forEach(function (x) { progSet[x.s.prog] = true; }); });
+    V = {
+      temu: temu, rows: rows, satuProgram: Object.keys(progSet).length <= 1,
+      label: (progIdx !== -1 ? D.programs[progIdx].nama : 'Semua program') + ' · ' +
+        (dari || sampai ? (dari ? App.tgl(dari) : 'awal') + ' – ' + (sampai ? App.tgl(sampai) : 'hari ini') : 'semua waktu')
+    };
+    return V;
+  }
+  function namaProg(i) { return D.programs[i] ? D.programs[i].nama : '(program terhapus)'; }
+  function progPendek(i) { return namaProg(i).split(' - ')[0]; }
+  function perBulan() {
+    var out = [], by = {};
+    V.temu.forEach(function (t) {
+      var ym = t.tanggal.substring(0, 7);
+      if (!by[ym]) out.push(by[ym] = { ym: ym, temu: [] });
+      by[ym].temu.push(t);
+    });
+    return out;
+  }
+  function selesai(list) { var s = list.filter(function (t) { return !t.live; }); return s.length ? s : list; }
+
+  /* ---------------- Tab 1: Gambaran Besar ---------------- */
+  function kpi(label, value, note, cls) {
+    return '<div class="pt-kpi ' + (cls || '') + '"><div class="l">' + label + '</div><div class="v">' + value + '</div><div class="n">' + note + '</div></div>';
+  }
+  function gambaran(out, f) {
+    saring(f);
+    var temu = V.temu;
+    if (!temu.length) { out.innerHTML = '<div class="card empty">Belum ada pertemuan pada filter ini.</div>'; return { title: '', tables: [], sub: V.label }; }
+    var maks = temu[0], total = 0;
+    temu.forEach(function (t) { total += t.hadir.length; if (t.hadir.length > maks.hadir.length) maks = t; });
+    var puncak = maks.hadir.length || 1, akhir = temu[temu.length - 1], bulan = perBulan();
+
+    var html = bulan.map(function (b) {
+      var sel = '';
+      for (var w = 1; w <= 5; w++) {
+        var isi = b.temu.filter(function (t) { return pekanKe(t.tanggal) === w; });
+        sel += '<div class="kh-pekan' + (isi.length ? '' : ' kosong') + '"><div class="kh-pk">Pekan ' + w + ' <span>tgl ' + PEKAN[w - 1] + '</span></div>' +
+          (isi.length ? isi.map(function (t) {
+            return '<button type="button" class="kh-tgl" data-kh-tgl="' + t.tanggal + '" style="--h:' + Math.round(8 + t.hadir.length / puncak * 30) + '%" title="Lihat siapa saja yang hadir">' +
+              '<span>' + esc(tglHari(t.tanggal)) + (t.live ? ' <i class="pt-tag live">Berlangsung</i>' : '') + '</span><b>' + t.hadir.length + '</b><small>hadir</small></button>';
+          }).join('') + (isi.length > 1 ? '<div class="kh-ket">' + unik(isi) + ' orang berbeda dalam ' + isi.length + ' pertemuan</div>' : '')
+            : '<div class="kh-ket">Tidak ada pertemuan</div>') + '</div>';
+      }
+      return '<div class="card panel kh-bulan"><div class="panel-head"><h2>' + namaBulan(b.ym) + '</h2><span class="dim"><b>' + b.temu.length + '</b> pertemuan · rata-rata <b>' +
+        satu(rata(selesai(b.temu))) + '</b> hadir · <b>' + unik(b.temu) + '</b> orang berbeda</span></div><div class="kh-grid">' + sel + '</div></div>';
+    }).join('');
+
+    out.innerHTML = '<div class="pt-kpis k4">' +
+        kpi('Pertemuan', temu.length, App.tgl(temu[0].tanggal) + ' – ' + App.tgl(akhir.tanggal), 'hero') +
+        kpi('Rata-rata hadir', satu(rata(selesai(temu))), 'orang per pertemuan') +
+        kpi('Jamaah yang pernah hadir', unik(temu), 'orang berbeda, total ' + total + ' kehadiran') +
+        kpi('Paling ramai', maks.hadir.length, 'orang, ' + tglHari(maks.tanggal)) +
+      '</div><p class="dim kh-hint">Klik tanggal untuk melihat siapa saja yang hadir. Warna lebih pekat berarti lebih ramai.' +
+        (akhir.live ? ' Pertemuan yang masih berlangsung belum dihitung dalam rata-rata.' : '') + '</p>' + html;
+    return {
+      sub: V.label, title: 'Gambaran Kehadiran ' + V.label,
+      tables: [
+        { name: 'Per Tanggal', headers: ['Bulan', 'Pekan ke', 'Tanggal', 'Hari', 'Program', 'Total Hadir'],
+          rows: temu.map(function (t) { return [namaBulan(t.tanggal), pekanKe(t.tanggal), tglAngka(t.tanggal), App.tgl(t.tanggal, true).split(',')[0],
+            t.sesi.map(function (x) { return namaProg(x.s.prog); }).filter(function (n, k, a) { return a.indexOf(n) === k; }).join(', '), t.hadir.length]; }) },
+        { name: 'Per Bulan', headers: ['Bulan', 'Jumlah Pertemuan', 'Rata-rata Hadir', 'Orang Berbeda', 'Total Kehadiran'],
+          rows: bulan.map(function (b) { var s = 0; b.temu.forEach(function (t) { s += t.hadir.length; });
+            return [namaBulan(b.ym), b.temu.length, Math.round(rata(selesai(b.temu)) * 10) / 10, unik(b.temu), s]; }) }
+      ]
+    };
+  }
+
+  /** Pop-up: siapa saja yang hadir pada satu tanggal. */
+  function bukaTanggal(tgl) {
+    var t = V.temu.filter(function (x) { return x.tanggal === tgl; })[0];
+    if (!t) return;
+    var html = t.sesi.map(function (x) {
+      var list = x.hadir.map(function (i) { return D.jamaah[i] && { i: i, nama: D.jamaah[i].nama, ket: alamat(D.jamaah[i]) }; })
+        .sort(function (a, b) { return a.nama.localeCompare(b.nama); });
+      return '<div class="kh-sesi"><div class="panel-head"><b>' + esc(namaProg(x.s.prog)) + (x.s.jam ? ' · ' + esc(x.s.jam) : '') + ' · ' + list.length + ' hadir</b>' +
+        '<button type="button" class="btn sm" data-kh-sesi="' + esc(x.s.id) + '" data-prog="' + esc((D.programs[x.s.prog] || {}).id || '') + '">Buka rekap sesi</button></div>' +
+        (list.length ? '<div class="kh-nama">' + list.map(function (o) {
+          return '<button type="button" data-kh-j="' + o.i + '"><b>' + esc(o.nama) + '</b><small>' + esc(o.ket) + '</small></button>';
+        }).join('') + '</div>' : '<div class="empty">Tidak ada yang hadir.</div>') + '</div>';
+    }).join('');
+    modal(App.tgl(tgl, true) + ' · ' + t.hadir.length + ' orang hadir', '<p class="dim" style="margin:0 0 10px">Klik nama untuk melihat riwayat kehadirannya.</p>' + html);
+  }
+  function modal(judul, html) {
+    App.modal({
+      title: judul, html: html, okText: 'Tutup', cancelText: false,
+      onOpen: function (wrap) {
+        wrap.querySelector('.modal-box').classList.add('modal-lg');
+        wrap.addEventListener('click', function (e) {
+          var b = e.target.closest('[data-kh-j]');
+          if (b) return riwayat(+b.dataset.khJ);
+          var arg = null;
+          if ((b = e.target.closest('[data-kh-sesi]'))) arg = { sesi: b.dataset.khSesi, program: b.dataset.prog };
+          else if ((b = e.target.closest('[data-kh-lengkap]'))) arg = { jamaah: D.jamaah[+b.dataset.khLengkap].id, nama: D.jamaah[+b.dataset.khLengkap].nama };
+          if (!arg) return;
+          App.$$('.modal').forEach(function (m) { var no = m.querySelector('[data-act="yes"]'); if (no) no.click(); });
+          Admin.go('rekap', arg);
+        });
+      }
+    });
+  }
+
+  /* ---------------- Tab 2: Peringkat Keaktifan ---------------- */
+  /** Kelompok frekuensi: satu chip per jumlah hadir; bila terlalu banyak variasi, digabung per rentang. */
+  function frekuensi() {
+    var by = {};
+    V.rows.forEach(function (r) { by[r.n] = (by[r.n] || 0) + 1; });
+    var ada = Object.keys(by).map(Number).sort(function (a, b) { return b - a; });
+    if (ada.length <= MAKS_CHIP) return ada.map(function (n) { return { min: n, max: n, jml: by[n] }; });
+    var lebar = Math.ceil(ada[0] / (MAKS_CHIP - 1)), grup = [];
+    for (var a = Math.floor((ada[0] - 1) / lebar) * lebar + 1; a >= 1; a -= lebar) {
+      var g = { min: a, max: Math.min(a + lebar - 1, ada[0]), jml: 0 };
+      ada.forEach(function (n) { if (n >= g.min && n <= g.max) g.jml += by[n]; });
+      if (g.jml) grup.push(g);
+    }
+    if (by[0]) grup.push({ min: 0, max: 0, jml: by[0] });
+    return grup;
+  }
+  /** Cari per awal kata: "Bu Yani RT 4" → ada kata berawalan "yani" dan RT = 4 (sapaan diabaikan). */
+  function cocok(q) {
+    var rt = null;
+    q = App.norm(q).replace(/\brt\.?\s*0*(\d+)\b/, function (_, n) { rt = +n; return ' '; });
+    var kata = q.split(/\s+/).filter(Boolean);
+    var inti = kata.filter(function (k) { return !/^(bu|ibu|pak|bpk|bapak)$/.test(k); });
+    if (inti.length || rt !== null) kata = inti;
+    return function (r) {
+      return (rt === null || +r.j.rt === rt) && kata.every(function (k) { return r.teks.indexOf(/\d/.test(k) ? k : ' ' + k) !== -1; });
+    };
+  }
+  function peringkat(out, f) {
+    saring(f);
+    P.min = P.max = null; P.limit = LIMIT;
+    var nTemu = V.temu.length, bulan = perBulan(), adaHadir = V.rows.filter(function (r) { return r.n; });
+    if (!adaHadir.length) { out.innerHTML = '<div class="card empty">Belum ada kehadiran pada filter ini.</div>'; return { title: '', tables: [], sub: V.label }; }
+    var juara = adaHadir.filter(function (r) { return r.rank === 1; });
+    out.innerHTML =
+      '<div class="card pt-insight"><i data-lucide="trophy"></i><div><p>Paling rajin: <b>' + juara.slice(0, 5).map(function (r) { return esc(r.j.nama); }).join(', ') + '</b>' +
+        (juara.length > 5 ? ' dan ' + (juara.length - 5) + ' orang lainnya' : '') + ', hadir <b>' + juara[0].n + ' dari ' + nTemu + ' pertemuan</b>.</p>' +
+        '<p>' + adaHadir.length + ' orang pernah hadir, ' + (V.rows.length - adaHadir.length) + ' jamaah aktif belum pernah hadir.</p></div></div>' +
+      '<div class="card panel"><div class="panel-head"><h2>Peringkat keaktifan jamaah</h2><span class="dim">klik nama untuk melihat rincian tanggalnya</span></div>' +
+        '<div class="kh-frek" role="group" aria-label="Saring menurut jumlah hadir"><button type="button" data-kh-frek="" aria-pressed="true">Semua <span>' + V.rows.length + ' org</span></button>' +
+          frekuensi().map(function (g) {
+            return '<button type="button" data-kh-frek="' + g.min + '-' + g.max + '" aria-pressed="false">' + (g.min === g.max ? g.min : g.min + '–' + g.max) + '× <span>' + g.jml + ' org</span></button>';
+          }).join('') + '</div>' +
+        '<div class="toolbar"><div class="input-wrap search"><i data-lucide="search"></i><input class="input" id="khCari" placeholder="Cari nama, desa, atau RT… mis. Yani RT 4" autocomplete="off"></div>' +
+          '<select class="input" id="khUrut" title="Urutkan"><option value="rajin">Paling rajin</option><option value="jarang">Paling jarang hadir</option><option value="lama">Paling lama tidak hadir</option><option value="nama">Nama A–Z</option></select></div>' +
+        '<div id="khList"></div></div>';
+    var cari = App.$('#khCari', out), urut = App.$('#khUrut', out);
+    cari.value = P.cari; urut.value = P.urut;
+    App.dropdown(urut);
+    cari.addEventListener('input', App.debounce(function () { P.cari = cari.value; P.limit = LIMIT; daftar(); }, 150));
+    urut.addEventListener('change', function () { P.urut = urut.value; P.limit = LIMIT; daftar(); });
+    daftar();
+    return {
+      sub: V.label, title: 'Keaktifan Jamaah ' + V.label,
+      tables: [
+        { name: 'Peringkat', headers: ['Peringkat', 'No Jamaah', 'Nama', 'Desa', 'RT', 'Jumlah Hadir', 'Jumlah Pertemuan', '% Hadir', 'Hadir Terakhir', 'Rincian Tanggal'],
+          rows: V.rows.map(function (r) { return [r.n ? r.rank : '', r.j.id, r.j.nama, r.j.desa, r.j.rt, r.n, nTemu, Math.round(r.n / nTemu * 100), r.akhir ? tglAngka(r.akhir) : '', r.tgl.map(tglAngka).join(', ')]; }) },
+        { name: 'Hadir per Bulan', headers: ['No Jamaah', 'Nama'].concat(bulan.map(function (b) { return namaBulan(b.ym); }), ['Total']),
+          rows: adaHadir.map(function (r) {
+            return [r.j.id, r.j.nama].concat(bulan.map(function (b) { return r.tgl.filter(function (t) { return t.indexOf(b.ym) === 0; }).length; }), [r.n]);
+          }) }
+      ]
+    };
+  }
+  function daftar() {
+    var box = App.$('#khList'), nTemu = V.temu.length, ok = cocok(P.cari);
+    var list = V.rows.filter(function (r) { return (P.min === null || (r.n >= P.min && r.n <= P.max)) && ok(r); });
+    if (P.urut === 'jarang') list.sort(function (a, b) { return a.n - b.n || a.j.nama.localeCompare(b.j.nama); });
+    else if (P.urut === 'nama') list.sort(function (a, b) { return a.j.nama.localeCompare(b.j.nama); });
+    else if (P.urut === 'lama') list = list.filter(function (r) { return r.n; }).sort(function (a, b) { return a.akhir.localeCompare(b.akhir) || b.n - a.n; });
+    var tampil = list.slice(0, P.limit);
+    box.innerHTML = '<div class="table-wrap" style="box-shadow:none;border-radius:12px"><table class="table"><thead><tr><th>#</th><th>Nama</th><th class="hide-sm-col">Desa · RT</th><th>Hadir</th><th class="hide-sm-col">Terakhir hadir</th></tr></thead><tbody>' +
+      (tampil.map(function (r) {
+        return '<tr class="pt-row" data-kh-j="' + r.i + '"><td class="mono">' + (r.n ? r.rank : '–') + '</td>' +
+          '<td><button type="button" class="kh-link">' + esc(r.j.nama) + '</button><div class="dim" style="font-size:12px">' + esc([r.j.panggilan, r.j.id].filter(String).join(' · ')) + (r.j.aktif ? '' : ' · nonaktif') + '</div></td>' +
+          '<td class="hide-sm-col">' + esc(alamat(r.j) || '–') + '</td>' +
+          '<td><div class="pt-total"><b>' + r.n + '×</b><span class="pt-bar"><i style="width:' + (r.n / nTemu * 100) + '%"></i></span></div><div class="dim" style="font-size:12px">dari ' + nTemu + ' pertemuan</div></td>' +
+          '<td class="hide-sm-col">' + (r.akhir ? esc(App.tgl(r.akhir)) : '–') + '</td></tr>';
+      }).join('') || '<tr><td colspan="5" class="empty">Tidak ada jamaah yang cocok.</td></tr>') + '</tbody></table></div>' +
+      '<div class="kh-kaki dim"><span>Menampilkan <b>' + tampil.length + '</b> dari <b>' + list.length + '</b> jamaah</span>' +
+        (list.length > tampil.length ? '<button type="button" class="btn sm" data-kh-more>Muat lagi</button>' : '') + '</div>';
+  }
+
+  /* ---------------- Riwayat satu jamaah (pop-up) ---------------- */
+  function riwayat(i) {
+    var j = D.jamaah[i], r = V.rows.filter(function (x) { return x.i === i; })[0];
+    if (!j) return;
+    r = r || { n: 0, tgl: [], prog: {}, rank: 0 };
+    var nTemu = V.temu.length, hadir = {}, perProg = {};
+    r.tgl.forEach(function (t) { hadir[t] = true; r.prog[t].forEach(function (p) { (perProg[p] = perProg[p] || {})[t] = true; }); });
+    var thn = {};
+    perBulan().forEach(function (b) {
+      var ya = b.temu.filter(function (t) { return hadir[t.tanggal]; }), tidak = b.temu.filter(function (t) { return !hadir[t.tanggal] && !t.live; });
+      if (!ya.length && !V.satuProgram) return;
+      var y = b.ym.substring(0, 4);
+      thn[y] = thn[y] || { n: 0, html: '' };
+      thn[y].n += ya.length;
+      thn[y].html += '<div class="kh-rb"><div class="kh-rb-h"><b>' + BULAN[+b.ym.substring(5) - 1] + '</b><span>' + ya.length + '×' + (V.satuProgram ? ' dari ' + b.temu.length : '') + '</span></div><div class="kh-rb-t">' +
+        ya.map(function (t) {
+          return '<span class="kh-ya"><b>' + esc(tglHari(t.tanggal)) + '</b><small>Pekan ' + pekanKe(t.tanggal) +
+            (V.satuProgram ? '' : ' · ' + r.prog[t.tanggal].map(progPendek).filter(function (n, k, a) { return a.indexOf(n) === k; }).map(esc).join(', ')) + '</small></span>';
+        }).join('') +
+        (V.satuProgram && tidak.length ? '<div class="dim kh-tidak">Tidak hadir: ' + tidak.map(function (t) { return +t.tanggal.substring(8); }).join(', ') + ' ' + App.tgl(b.ym + '-01').split(' ')[1] + '</div>' : '') +
+        '</div></div>';
+    });
+    var progIds = Object.keys(perProg);
+    var html = '<p class="dim" style="margin:0 0 12px">' + esc([j.id, j.panggilan, alamat(j)].filter(String).join(' · ')) + '<br>' + esc(V.label) + '</p>' +
+      '<div class="pt-kpis k4 kh-kpi">' +
+        kpi('Total hadir', r.n + '×', 'dari ' + nTemu + ' pertemuan', 'hero') +
+        kpi('Peringkat', r.n ? r.rank : '–', 'dari ' + V.rows.length + ' jamaah') +
+        kpi('Pertama hadir', r.n ? App.tgl(r.tgl[0]).replace(/ \d{4}$/, '') : '–', r.n ? r.tgl[0].substring(0, 4) : 'belum pernah') +
+        kpi('Terakhir hadir', r.n ? App.tgl(r.akhir).replace(/ \d{4}$/, '') : '–', r.n ? r.akhir.substring(0, 4) : 'belum pernah') +
+      '</div>' +
+      (progIds.length > 1 ? '<p style="margin:0 0 12px">' + progIds.map(function (p) { return '<span class="chip">' + esc(namaProg(p)) + ' <b>' + Object.keys(perProg[p]).length + '×</b></span>'; }).join('') + '</p>' : '') +
+      (r.n ? Object.keys(thn).sort().reverse().map(function (y) { return '<div class="kh-thn">' + y + ' <span>hadir ' + thn[y].n + '×</span></div>' + thn[y].html; }).join('')
+        : '<div class="empty">Belum ada kehadiran pada filter ini.</div>') +
+      '<div style="margin-top:14px"><button type="button" class="btn sm" data-kh-lengkap="' + i + '"><i data-lucide="chart-column"></i> Rincian izin, sakit, alpa &amp; koreksi</button></div>';
+    modal(j.nama, html);
+  }
+  function riwayatId(id) {
+    for (var i = 0; i < D.jamaah.length; i++) if (D.jamaah[i].id === id) return riwayat(i);
+    App.toast('Jamaah tidak ditemukan.', 'warn');
+  }
+
+  /** Klik di area rekap. Return true bila sudah ditangani. */
+  function klik(e) {
+    var b;
+    if ((b = e.target.closest('[data-kh-tgl]'))) bukaTanggal(b.dataset.khTgl);
+    else if ((b = e.target.closest('[data-kh-j]'))) riwayat(+b.dataset.khJ);
+    else if (e.target.closest('[data-kh-more]')) { P.limit += LIMIT; daftar(); }
+    else if ((b = e.target.closest('[data-kh-frek]'))) {
+      var r = b.dataset.khFrek.split('-');
+      P.min = r[0] === '' ? null : +r[0]; P.max = r[0] === '' ? null : +r[1]; P.limit = LIMIT;
+      App.$$('[data-kh-frek]').forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); });
+      daftar();
+    } else return false;
+    return true;
+  }
+
+  return { load: load, siap: siap, gambaran: gambaran, peringkat: peringkat, riwayatId: riwayatId, klik: klik };
+})();
+</script>
