@@ -80,6 +80,12 @@ button.kstat { align-items: flex-start; } button.kstat.hero:hover { filter: none
 
 :is(.ditem .pct, .pctcell .pbar, .lr-bar-t, .pt-bar, .pt-split) { background: color-mix(in srgb, var(--brand) 20%, var(--surface)); }
 
+/* Dashboard: jamaah istiqomah */
+.dash-kiri { display: grid; gap: 16px; align-content: start; min-width: 0; } #view-dashboard .grid-3-1 { align-items: start; }
+.ist-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr)); gap: 0 24px; } .ist-list > .empty { grid-column: 1 / -1; }
+.ist-list button { display: flex; align-items: center; gap: 12px; min-width: 0; padding: 10px 0; border: 0; border-bottom: 1px solid var(--line); background: none; color: var(--fg); font: 400 15px/1.4 var(--font); text-align: left; cursor: pointer; } .ist-list button:hover .nm b { color: var(--hijau-teks); }
+.ist-list b { display: block; font-weight: 600; overflow-wrap: anywhere; } .ist-list small { display: block; font-size: 12.5px; color: var(--muted); } .ist-list .nm { flex: 1; min-width: 0; } .ist-list .jml { flex: none; text-align: right; font-variant-numeric: tabular-nums; } .ist-list .jml b { color: var(--hijau-teks); }
+
 /* Atur Program */
 #view-program h2 { margin: 0 0 12px; } .pr-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr)); gap: 16px; } .prog-card h3 { flex: 1; font-size: 16px; } .prog-card > .row { flex-wrap: nowrap; align-items: flex-start; } .pr-kaki { display: grid; gap: 10px; margin-top: auto; }
 .pr-status { padding: 10px 12px; border-radius: 8px; background: var(--surface-2); } .pr-status b, .pr-status span { display: block; } .pr-status b { font-weight: 600; } .pr-status span { font-size: 13px; color: var(--muted); } .pr-status.jalan { background: var(--brand-soft); color: var(--hijau-teks); }

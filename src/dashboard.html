@@ -51,9 +51,16 @@
   </div>
 
   <div class="grid-3-1">
+    <div class="dash-kiri">
     <div class="card panel">
       <div class="panel-head"><h2>Program hari ini</h2><button class="link" data-go="program">Atur Program</button></div>
       <div class="dlist" id="dashToday"></div>
+    </div>
+    <div class="card panel">
+      <div class="panel-head"><h2>Jamaah istiqomah</h2><button class="link" data-kat="istiqomah" id="istSemua" hidden></button></div>
+      <p class="muted" style="margin:-6px 0 0" id="istKet"></p>
+      <div class="ist-list" id="istList"></div>
+    </div>
     </div>
     <div class="card panel">
       <div class="panel-head"><h2>Belum diselesaikan</h2></div>
@@ -187,6 +194,20 @@
     App.$('#dfInfo').textContent = (progName || 'Semua program') + ' · ' + rng;
   }
 
+  /** Nama jamaah yang paling rajin, dari yang terbanyak hadir. Klik nama → riwayat kehadirannya. */
+  var MAKS_ISTIQOMAH = 10;
+  function renderIstiqomah(k) {
+    var list = k.daftar.istiqomah;
+    App.$('#istKet').textContent = 'Paling rajin hadir: minimal ' + k.batasIstiqomah + '% dari ' + k.pertemuan + ' pertemuan.';
+    App.$('#istSemua').hidden = list.length <= MAKS_ISTIQOMAH;
+    App.$('#istSemua').textContent = 'Lihat semua (' + list.length + ')';
+    App.$('#istList').innerHTML = list.slice(0, MAKS_ISTIQOMAH).map(function (x) {
+      return '<button type="button" data-riwayat="' + App.esc(x[0]) + '" title="Lihat riwayat kehadiran">' + App.avatar('', x[1], 34) +
+        '<span class="nm"><b>' + App.esc(x[1]) + '</b><small>' + App.esc(x[2] || x[0]) + '</small></span>' +
+        '<span class="jml"><b>' + x[3] + '×</b><small>dari ' + k.pertemuan + '</small></span></button>';
+    }).join('') || '<div class="empty">Belum ada jamaah yang memenuhi pada pilihan ini.</div>';
+  }
+
   function showKategori(kat) {
     if (!lastKpi) return;
     var title = { istiqomah: 'Jamaah istiqomah', aktif: 'Jamaah aktif', sedang: 'Jamaah sedang', tidak: 'Jamaah tidak aktif (0× hadir)' }[kat];
@@ -221,6 +242,7 @@
       }).join('');
       sel.value = d.filter.program || '';
       renderKpi(d.kpi, d);
+      renderIstiqomah(d.kpi);
       App.$('#dashNote').innerHTML = d.sesiDibuka
         ? 'Ada <b>' + d.sesiDibuka + ' program berjalan</b> hari ini · ' + d.hadirHariIni + ' jamaah sudah hadir.'
         : 'Belum ada program yang dimulai hari ini. ' + d.programAktif + ' program aktif.';
@@ -242,6 +264,7 @@
   App.$('#dfSampai').addEventListener('change', applyFilter);
 
   App.$('#view-dashboard').addEventListener('click', function (e) {
+    var r = e.target.closest('[data-riwayat]'); if (r) return Admin.go('rekap', { riwayat: r.dataset.riwayat, program: F.program, dari: F.dari, sampai: F.sampai });
     var k = e.target.closest('[data-kat]'); if (k) return showKategori(k.dataset.kat);
     var b = e.target.closest('[data-go]'); if (b) return Admin.go(b.dataset.go);
     var x = e.target.closest('[data-selesai]');

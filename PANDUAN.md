@@ -52,7 +52,7 @@ Buka `…/exec?page=admin` di laptop, lalu login dengan username + password.
 
 ### Dashboard & laporan
 - **Dashboard**: pilih program dan tanggal di bagian atas. Klik kartu **Aktif / Sedang / Tidak Aktif** untuk melihat siapa saja.
-  - **Istiqomah** = hadir minimal 75% dari semua pertemuan (paling sedikit 3 kali)
+  - **Istiqomah** = hadir minimal 75% dari semua pertemuan (paling sedikit 3 kali). Nama 10 yang paling rajin langsung tampil di Dashboard; klik nama untuk melihat riwayatnya.
   - **Aktif** = hadir ≥ 3 pertemuan
   - **Sedang** = 1–2 pertemuan
   - **Tidak Aktif** = 0 pertemuan
