@@ -80,7 +80,7 @@ absensi-jamaah/
    ```
 3. Buat Spreadsheet dan project Apps Script dari folder `absensi-jamaah`. `clasp create` bisa menimpa `appsscript.json`, jadi file itu dibackup dulu lalu dikembalikan:
    ```powershell
-   cd "E:\Project Aldi\absensi-jamaah"
+   cd "E:\Program MMB\absensi-jamaah"
    ```
    ```powershell
    Copy-Item src\appsscript.json appsscript.backup.json

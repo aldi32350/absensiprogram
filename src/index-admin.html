@@ -5,9 +5,10 @@
   <meta charset="utf-8">
   <script>
     // Terapkan tema tersimpan sebelum render (hindari kedip).
-    try { var th = JSON.parse(localStorage.getItem('absensi_theme') || '""'); if (th !== 'dark' && th !== 'light') th = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'; document.documentElement.setAttribute('data-theme', th); } catch (e) {}
+    try { var th = JSON.parse(localStorage.getItem('absensi_tema') || '""'); if (th !== 'dark') th = 'light'; document.documentElement.setAttribute('data-theme', th); } catch (e) {}
   </script>
   <?!= include('styles') ?>
+  <?!= include('desain') ?>
 </head>
 <body class="theme-kk auth-on" data-app-url="<?= appUrl ?>" data-login="<?= params.login || '' ?>">
   <div class="blobs" aria-hidden="true"><span></span><span></span><span></span></div>
@@ -53,6 +54,7 @@
       if (v.show) v.show(arg);
       try { history.replaceState(null, '', '#' + key); } catch (e) {}
       App.$('#adminApp').classList.remove('nav-open');
+      App.$('#btnMenu').setAttribute('aria-expanded', 'false');
       window.scrollTo(0, 0);
     },
     setSubtitle: function (t) { App.$('#pageSub').textContent = t || ''; },
@@ -86,31 +88,31 @@
   <?!= include('login-admin') ?>
 
   <div id="adminApp" class="shell" hidden>
-    <aside class="sidebar" aria-label="Menu utama">
-      <div class="sb-brand">
-        <div class="logo" data-logo style="background:none;overflow:hidden"></div>
-        <div><div class="t1">Absensi Jamaah</div><div class="t2" data-brand="nama">Panel Admin</div></div>
+    <aside class="sidebar" id="samping" aria-label="Menu utama">
+      <div class="merek">
+        <div class="logo logo-utuh" data-logo></div>
+        <strong>Absensi Jamaah</strong><small data-brand="nama">Panel Admin</small>
       </div>
       <nav class="sb-nav" id="adminNav"></nav>
       <div class="sb-foot">
         <div class="me">
           <div class="avatar" id="meAvatar">A</div>
           <div class="who"><div class="n" id="adminName"></div><div class="r" id="adminRole">Admin</div></div>
-          <button type="button" id="btnLogoutAdmin" title="Keluar" aria-label="Keluar"><i data-lucide="log-out"></i></button>
         </div>
+        <button type="button" data-tema><i data-lucide="sun-moon"></i><span>Mode gelap</span></button>
+        <button type="button" class="keluar" id="btnLogoutAdmin"><i data-lucide="log-out"></i>Keluar</button>
       </div>
     </aside>
     <div class="scrim" id="scrim"></div>
 
     <div class="main">
+      <header class="atas">
+        <button type="button" id="btnMenu" aria-label="Buka menu" aria-controls="samping" aria-expanded="false"><i data-lucide="menu"></i></button>
+        <div class="logo-utuh" data-logo></div>
+      </header>
       <header class="topbar">
-        <button class="btn ghost menu-btn" id="btnMenu" aria-label="Buka menu" style="width:40px;padding:0"><i data-lucide="menu"></i></button>
         <div class="page-title"><h1 id="pageTitle">Dashboard</h1><p id="pageSub"></p></div>
         <div class="top-actions">
-          <div class="seg" role="group" aria-label="Tema">
-            <button type="button" data-theme-set="light"><i data-lucide="sun"></i>Terang</button>
-            <button type="button" data-theme-set="dark"><i data-lucide="moon"></i>Gelap</button>
-          </div>
           <span id="pageActions" class="top-actions"></span>
         </div>
       </header>
@@ -154,8 +156,10 @@
     App.onLoggedIn = showApp;
 
     /* Menu HP (drawer) */
-    App.$('#btnMenu').addEventListener('click', function () { App.$('#adminApp').classList.add('nav-open'); });
-    App.$('#scrim').addEventListener('click', function () { App.$('#adminApp').classList.remove('nav-open'); });
+    function bukaMenu(x) { App.$('#adminApp').classList.toggle('nav-open', x); App.$('#btnMenu').setAttribute('aria-expanded', String(x)); }
+    App.$('#btnMenu').addEventListener('click', function () { bukaMenu(true); });
+    App.$('#scrim').addEventListener('click', function () { bukaMenu(false); });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && App.$('#adminApp').classList.contains('nav-open')) { bukaMenu(false); App.$('#btnMenu').focus(); } });
 
     App.$('#btnLogoutAdmin').addEventListener('click', function () {
       App.confirm('Keluar', 'Yakin ingin keluar dari panel admin?', 'Keluar').then(function (ok) {

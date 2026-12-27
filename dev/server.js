@@ -311,6 +311,7 @@ function sendBody(req, res, contentType, body, statusCode = 200) {
   res.end(buf);
 }
 
+const ASET = Object.assign(Object.create(null), { '/aset/inter.woff2': 'font/woff2', '/aset/login.jpg': 'image/jpeg' });
 http.createServer((req, res) => {
   const url = new URL(req.url, 'http://localhost');
   res.setHeader('X-Content-Type-Options', 'nosniff');
@@ -355,6 +356,10 @@ http.createServer((req, res) => {
   if (url.pathname.startsWith('/__export/')) {
     const st = EXPORTS[url.pathname.split('/')[2]];
     return sendBody(req, res, 'application/json; charset=utf-8', JSON.stringify(st ? { name: st.name, sheets: st.sheets } : { info: 'dev: file export tiruan' }, null, 1));
+  }
+  if (ASET[url.pathname]) {   // huruf dan gambar login
+    res.setHeader('Content-Type', ASET[url.pathname]); res.setHeader('Cache-Control', 'public, max-age=604800');
+    return res.end(fs.readFileSync(path.join(SRC, url.pathname)));
   }
   if (url.pathname !== '/') { res.statusCode = 404; return res.end('not found'); }
   try {

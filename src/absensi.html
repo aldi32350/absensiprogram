@@ -4,16 +4,16 @@
   <!-- ============ BERANDA: pilih program ============ -->
   <section id="scrHome" class="ptg">
     <header class="ptg-head">
-      <div class="brand-logo"><i data-lucide="scan-barcode"></i></div>
+      <div class="logo-utuh" data-logo></div>
       <div class="t"><b>Absensi Jamaah</b><span id="homeName"></span></div>
       <span class="sync" data-sync>Tersimpan</span>
     </header>
-    <div style="padding:6px 16px 10px">
-      <h1 style="margin:0;font-size:1.35rem" id="homeHello">Pilih program</h1>
-      <p class="muted" style="margin:2px 0 0" id="homeDate"></p>
+    <div class="ptg-judul">
+      <h1 id="homeHello">Pilih program</h1>
+      <p class="muted" id="homeDate"></p>
     </div>
     <div class="prog-list" id="homeList"></div>
-    <div style="padding:0 16px">
+    <div class="ptg-keluar" style="padding:0 14px">
       <button class="btn ghost block lg" id="homeLogout"><i data-lucide="log-out"></i> Keluar</button>
     </div>
   </section>
@@ -79,6 +79,8 @@
   </section>
 
   <nav class="bottombar" id="ptgNav" hidden aria-label="Navigasi petugas">
+    <div class="merek"><div class="logo logo-utuh" data-logo></div><strong>Absensi Jamaah</strong><small data-brand="nama">Petugas</small></div>
+    <button data-nav="home"><i data-lucide="calendar-check"></i>Program</button>
     <button data-nav="scan" class="active"><i data-lucide="scan-barcode"></i>Scan</button>
     <button data-nav="list"><i data-lucide="list-checks"></i>Daftar</button>
     <button data-nav="logout"><i data-lucide="log-out"></i>Keluar</button>
@@ -168,7 +170,7 @@
     $('#scrHome').hidden = screen !== 'home';
     $('#scrScan').hidden = screen !== 'scan';
     $('#scrList').hidden = screen !== 'list';
-    $('#ptgNav').hidden = screen === 'home';
+    $('#ptgNav').hidden = false; $('#ptgNav').classList.toggle('di-awal', screen === 'home');
     App.$$('#ptgNav [data-nav]').forEach(function (b) { b.classList.toggle('active', b.dataset.nav === screen); });
     if (screen === 'scan') { startCamera(); focusCatcher(); } else stopCamera();
     if (screen === 'list') renderList();
@@ -1201,7 +1203,7 @@
   }
   $('#ptgNav').addEventListener('click', function (e) {
     var b = e.target.closest('[data-nav]'); if (!b) return;
-    if (b.dataset.nav === 'logout') doLogout(); else show(b.dataset.nav);
+    if (b.dataset.nav === 'logout') doLogout(); else if (b.dataset.nav !== 'home') show(b.dataset.nav); else if (S.screen !== 'home') $('#scanBack').click();
   });
   $('#homeLogout').addEventListener('click', doLogout);
   $('#scanBack').addEventListener('click', function () {

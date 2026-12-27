@@ -1,47 +1,27 @@
 <!-- login-admin.html — SATU login untuk semua akun (username + password); peran akun menentukan halaman. -->
 <section id="loginAdmin" class="auth-page" hidden>
-  <div class="auth-top">
-    <div class="seg" role="group" aria-label="Pilih tema">
-      <button type="button" data-theme-set="light"><i data-lucide="sun"></i>Terang</button>
-      <button type="button" data-theme-set="dark"><i data-lucide="moon"></i>Gelap</button>
-    </div>
-  </div>
-
   <aside class="auth-hero" aria-hidden="true">
-    <div class="auth-brand">
-      <div class="logo-img" data-logo></div>
-      <div><div class="eyebrow">Absensi Jamaah</div><div class="sub" data-brand="nama">Kehadiran Program</div></div>
-    </div>
-    <div>
-      <h2>Kehadiran jamaah, tercatat rapi dalam satu scan.</h2>
-      <p>Admin mengelola data jamaah, program, kartu, dan rekap. Petugas cukup scan kartu jamaah dari HP.</p>
-    </div>
-    <div class="auth-flow"><span>Data jamaah</span><span>Cetak kartu</span><span>Buka sesi</span><span>Scan</span><span class="done">Rekap ✓</span></div>
+    <div class="auth-logo"><div class="logo-utuh" data-logo></div></div>
+    <p>© <span data-tahun></span> <span data-brand="nama">Absensi Jamaah</span></p>
   </aside>
 
   <main class="auth-side">
     <div class="auth-card">
-      <div class="auth-brand">
-        <div class="logo-img" data-logo></div>
-        <div><div class="eyebrow">Absensi Jamaah</div><div class="sub" data-brand="nama">Kehadiran Program</div></div>
-      </div>
-      <div>
-        <h1>Masuk ke akun Anda</h1>
-        <p class="lead">Masukkan username dan password dari admin. Halaman yang terbuka menyesuaikan peran akun Anda.</p>
-      </div>
+      <div class="auth-kecil logo-utuh" data-logo></div>
+      <h1>Selamat Datang</h1>
+      <p class="lead">Silakan masuk ke Absensi Jamaah</p>
       <form class="auth-form" id="formLoginAdmin" autocomplete="on" novalidate>
         <label class="field"><span>Username</span>
-          <input class="input" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="username" required></label>
+          <div class="auth-pw"><i data-lucide="user"></i><input class="input" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="Masukkan username" required></div></label>
         <label class="field"><span>Password</span>
           <div class="auth-pw">
-            <input class="input" name="password" type="password" autocomplete="current-password" required>
+            <i data-lucide="lock"></i><input class="input" name="password" type="password" autocomplete="current-password" placeholder="••••••••" required>
             <button type="button" class="toggle-eye" aria-label="Tampilkan password"><i data-lucide="eye"></i></button>
           </div></label>
         <div class="error-text" id="loginAdminErr" role="alert"></div>
-        <button class="btn primary block" type="submit"><i data-lucide="log-in"></i> Masuk</button>
+        <button class="btn primary block" type="submit">Masuk</button>
       </form>
-      <div class="auth-info"><i data-lucide="info"></i>
-        <span>Semua akun (admin, petugas, pendataan, fasilitator) dibuat oleh admin. <b>Lupa password atau akun dinonaktifkan?</b> Hubungi admin untuk direset.</span></div>
+      <p class="auth-bantu">Lupa password atau akun dinonaktifkan? Hubungi admin.</p>
     </div>
   </main>
 </section>
@@ -50,6 +30,7 @@
 (function () {
   var form = App.$('#formLoginAdmin');
   var err = App.$('#loginAdminErr');
+  App.$$('[data-tahun]').forEach(function (el) { el.textContent = new Date().getFullYear(); });
   // Ingat username terakhir agar cukup mengetik password.
   var lastUser = App.store.get('absensi_last_user', '');
   if (lastUser) form.username.value = lastUser;
