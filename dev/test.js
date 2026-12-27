@@ -274,6 +274,9 @@ describe('Absensi Jamaah — Integration Test Lokal (Tahap 1)', () => {
     assert.equal(dash.ok, true);
     assert.ok(dash.data.kpi);
     assert.ok(dash.data.kpi.total >= 20);
+    const kpi = dash.data.kpi;
+    assert.equal(kpi.istiqomah, kpi.daftar.istiqomah.length);
+    assert.equal(kpi.istiqomah, kpi.daftar.aktif.filter(x => x[3] / kpi.pertemuan >= 0.75).length, 'istiqomah = aktif dan hadir minimal 75% pertemuan');
 
     const rek1 = await callApi('rekapSesi', adminToken, sesiId);
     assert.equal(rek1.ok, true);

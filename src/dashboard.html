@@ -18,11 +18,11 @@
   </div>
 
   <div class="stats stats-5">
-    <button type="button" class="kstat hero" data-kat="semua">
+    <button type="button" class="kstat hero" data-kat="istiqomah">
       <div class="ic"><i data-lucide="users"></i></div>
-      <div class="l">Total Jamaah</div>
-      <div class="v" id="kTotal">–</div>
-      <div class="l" id="kTotalSub">tercatat di database</div>
+      <div class="l">Jamaah Istiqomah</div>
+      <div class="v" id="kIstiqomah">–</div>
+      <div class="l" id="kIstiqomahSub">hadir ≥ 75% pertemuan</div>
     </button>
     <button type="button" class="kstat" data-kat="aktif">
       <div class="ic"><i data-lucide="user-check"></i></div>
@@ -168,10 +168,10 @@
 
   function renderKpi(k, d) {
     lastKpi = k;
-    ['aktifPct', 'sedangPct', 'tidakPct'].forEach(function (f) { k[f] = String(k[f]).replace('.', ','); });
+    ['istiqomahPct', 'aktifPct', 'sedangPct', 'tidakPct'].forEach(function (f) { k[f] = String(k[f]).replace('.', ','); });
     var progName = d.filter.program ? (d.programs.filter(function (p) { return p.id === d.filter.program; })[0] || {}).nama : '';
-    App.$('#kTotal').textContent = k.total;
-    App.$('#kTotalSub').textContent = progName ? 'peserta ' + progName : 'jamaah aktif di database';
+    App.$('#kIstiqomah').textContent = k.istiqomah;
+    App.$('#kIstiqomahSub').textContent = 'hadir ≥ ' + k.batasIstiqomah + '% dari ' + k.pertemuan + ' pertemuan (' + k.istiqomahPct + '%)';
     App.$('#kAktif').textContent = k.aktif;
     App.$('#kAktifSub').textContent = '≥ ' + k.batas + '× pertemuan (' + k.aktifPct + '%)';
     App.$('#kSedang').textContent = k.sedang;
@@ -189,8 +189,8 @@
 
   function showKategori(kat) {
     if (!lastKpi) return;
-    var title = { semua: 'Semua jamaah', aktif: 'Jamaah aktif', sedang: 'Jamaah sedang', tidak: 'Jamaah tidak aktif (0× hadir)' }[kat];
-    var list = kat === 'semua' ? lastKpi.daftar.aktif.concat(lastKpi.daftar.sedang, lastKpi.daftar.tidak) : lastKpi.daftar[kat];
+    var title = { istiqomah: 'Jamaah istiqomah', aktif: 'Jamaah aktif', sedang: 'Jamaah sedang', tidak: 'Jamaah tidak aktif (0× hadir)' }[kat];
+    var list = lastKpi.daftar[kat];
     App.modal({
       title: title + ' · ' + list.length,
       okText: 'Tutup', cancelText: false,

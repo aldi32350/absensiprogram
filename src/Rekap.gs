@@ -15,8 +15,10 @@ var KET_OTOMATIS = 'Otomatis saat sesi ditutup';
  * Dashboard. filter: { program: id|'' , dari: yyyy-mm-dd|'' , sampai: yyyy-mm-dd|'' } (kosong = semua).
  * KPI keaktifan dihitung per PERTEMUAN = tanggal sesi (beberapa program di hari yang sama = 1 pertemuan):
  *   Aktif ≥ 3 pertemuan hadir · Sedang 1–2 · Tidak aktif 0.
+ *   Istiqomah = jamaah aktif yang hadir minimal BATAS_ISTIQOMAH persen dari semua pertemuan.
  */
 var BATAS_AKTIF = 3;
+var BATAS_ISTIQOMAH = 75;
 function getDashboardSummary(token, filter) {
   return respond_(function () {
     requireAuth_(token, 'admin');
@@ -58,10 +60,12 @@ function getDashboardSummary(token, filter) {
     var tanggalList = Object.keys(tanggalSet).filter(function (t) { return t <= today && (perTanggal[t] || tutupTgl[t]); });
     var totalHadirTgl = 0;
     tanggalList.forEach(function (t) { totalHadirTgl += perTanggal[t] ? Object.keys(perTanggal[t]).length : 0; });
+    kat.istiqomah = kat.aktif.filter(function (x) { return x[3] * 100 >= tanggalList.length * BATAS_ISTIQOMAH; });
     var total = populasi.length;
     function pct(n) { return total ? Math.round(n / total * 1000) / 10 : 0; }
     var kpi = {
       total: total, pertemuan: tanggalList.length, batas: BATAS_AKTIF,
+      istiqomah: kat.istiqomah.length, istiqomahPct: pct(kat.istiqomah.length), batasIstiqomah: BATAS_ISTIQOMAH,
       aktif: kat.aktif.length, aktifPct: pct(kat.aktif.length),
       sedang: kat.sedang.length, sedangPct: pct(kat.sedang.length),
       tidak: kat.tidak.length, tidakPct: pct(kat.tidak.length),

@@ -197,7 +197,7 @@ Setiap aksi yang mengubah data selalu memunculkan pop-up **Ya / Tidak**. **Ya** 
 ## Fitur ringkas
 - **Dashboard**:
   - Filter **program** dan **tanggal** (preset: Semua, Bulan ini, 30 hari, 3 bulan).
-  - 5 KPI: **Total Jamaah**, **Aktif** (≥3× pertemuan), **Sedang** (1–2×), **Tidak Aktif** (0×), **Rata-rata Hadir per pertemuan**. Pertemuan dihitung per tanggal: beberapa program di hari yang sama dihitung satu pertemuan. Klik kartu KPI untuk melihat daftar namanya.
+  - 5 KPI: **Istiqomah** (hadir ≥75% pertemuan), **Aktif** (≥3× pertemuan), **Sedang** (1–2×), **Tidak Aktif** (0×), **Rata-rata Hadir per pertemuan**. Pertemuan dihitung per tanggal: beberapa program di hari yang sama dihitung satu pertemuan. Klik kartu KPI untuk melihat daftar namanya.
   - Daftar sesi hari ini, sesi yang lupa ditutup, dan grafik tren % hadir per program.
 - **Jamaah**:
   - Cari dan filter (desa, Ikhwan/Akhwat, status), tambah, edit, nonaktifkan. Fasilitator dipilih dari menu Fasilitator (opsional).
