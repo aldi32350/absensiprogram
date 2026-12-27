@@ -50,7 +50,7 @@ function savePetugas(token, data) {
       if (data.id_petugas) {
         var lama = findBy_('PETUGAS', 'id_petugas', data.id_petugas);
         if (lama && lama.jenis === 'fasilitator' && rec.jenis !== 'fasilitator' && kelasMilik_(data.id_petugas).length) {
-          throw new Error('Fasilitator ini masih memegang kelas. Lepaskan dari kelasnya dulu di menu Fasilitator.');
+          throw new Error('Fasilitator ini masih memegang kelas. Lepaskan dari kelasnya dulu di menu Data Fasilitator.');
         }
         var saved = updateBy_('PETUGAS', 'id_petugas', data.id_petugas, rec);
         if (rec.status !== 'Aktif' || (lama && lama.jenis !== rec.jenis)) hapusSesiUser_(data.id_petugas);
@@ -105,7 +105,7 @@ function deletePetugas(token, id) {
     return withLock_(function () {
       var used = readAll_('ABSENSI').some(function (a) { return a.id_petugas === id; });
       if (used) throw new Error('User ini sudah pernah mencatat absensi. Nonaktifkan saja agar riwayat tetap utuh.');
-      if (kelasMilik_(id).length) throw new Error('Fasilitator ini masih memegang kelas. Lepaskan dari kelasnya dulu di menu Fasilitator.');
+      if (kelasMilik_(id).length) throw new Error('Fasilitator ini masih memegang kelas. Lepaskan dari kelasnya dulu di menu Data Fasilitator.');
       var rec = deleteBy_('PETUGAS', 'id_petugas', id);
       hapusSesiUser_(id);
       logActivity_(s.username, s.role, 'Hapus petugas ' + id + ' (' + rec.username + ')');

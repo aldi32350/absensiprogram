@@ -71,7 +71,7 @@
     { k: 'status', l: 'Status', ket: 'Aktif atau Tidak Aktif. Kosong = Aktif. Nilai lain (mis. Jarang) disimpan di catatan.', alias: ['status'] },
     { k: 'alamat', l: 'Alamat Asli', ket: 'Alamat lengkap / sesuai KTP.', alias: ['alamat asli', 'alamat'] },
     { k: 'catatan', l: 'Catatan', ket: 'Catatan bebas.', alias: ['catatan', 'keterangan', 'ket'] },
-    { k: 'kelompok', l: 'Fasilitator', ket: 'Nama fasilitator pendamping (opsional, mis. Khansa & Silma). Nama baru otomatis masuk menu Fasilitator.', alias: ['fasilitator', 'kelompok', 'halaqah', 'kelompok halaqah', 'grup'] },
+    { k: 'kelompok', l: 'Fasilitator', ket: 'Nama fasilitator pendamping (opsional, mis. Khansa & Silma). Nama baru otomatis masuk menu Data Fasilitator.', alias: ['fasilitator', 'kelompok', 'halaqah', 'kelompok halaqah', 'grup'] },
     { k: 'tanggal_daftar', l: 'Tanggal Daftar', text: 1, ket: 'Format dd/mm/yyyy. Kosong = tanggal import.', alias: ['tanggal daftar', 'tgl daftar'] },
     { k: 'kriteria', l: 'Kriteria', ket: 'Ibu-ibu, Bapak-bapak, Remaja, atau Anak-anak (opsional).', alias: ['kriteria', 'kategori', 'golongan'] },
     { k: 'kode_unik', l: 'Kode Unik (Bin/Binti)', text: 1, ket: 'Identitas bin/binti atau kode pembeda keluarga (opsional, mis. bin Ahmad).', alias: ['kode unik bin binti', 'kode unik', 'code unik', 'bin binti', 'bin', 'binti'] }
@@ -143,8 +143,7 @@
     var tanpaFoto = state.rows.filter(function (j) { return j.status === 'Aktif' && !(state.thumbs || {})[j.id_jamaah]; }).length;
     if (Admin.current === 'jamaah') Admin.setSubtitle(Admin.role === 'pendataan'
       ? belumLengkap + ' dari ' + aktif + ' jamaah aktif belum lengkap · ' + tanpaFoto + ' belum ada foto · ditampilkan ' + list.length
-      : aktif + ' aktif dari ' + state.rows.length + ' jamaah · ' + belumLengkap + ' belum lengkap · ditampilkan ' + list.length);
-    Admin.setCount('jamaah', Admin.role === 'pendataan' ? belumLengkap : aktif, Admin.role === 'pendataan');
+      : aktif + ' jamaah aktif' + (list.length !== aktif ? ' · ditampilkan ' + list.length : ''));
     var isAdmin = Admin.role === 'admin';
     var tampil = list.slice(0, state.shown);
     $('#jmBody').innerHTML = tampil.length ? tampil.map(function (j) {
@@ -251,7 +250,7 @@
       '</div>' +
       datalist('jmDesaList', uniq('desa')) + datalist('jmPekerjaanList', uniq('pekerjaan'));
   }
-  /** Fasilitator dipilih dari master (menu Fasilitator), opsional. */
+  /** Fasilitator dipilih dari master (menu Data Fasilitator), opsional. */
   function fasilitatorSelect(cur) {
     var list = state.fasilitator.slice();
     if (cur && list.indexOf(cur) === -1) list.unshift(cur);

@@ -1,62 +1,82 @@
-<!-- program.html — CRUD program + kelola sesi (buka/tutup) -->
+<!-- program.html — program: mulai & selesaikan absen hari ini, riwayat pertemuan, tambah/ubah/hapus program.
+     Di kode, satu pertemuan disebut "sesi" (sheet SESI). Di layar disebut pertemuan / absen. -->
 <section id="view-program" hidden>
-  <div class="grid" id="prGrid" style="grid-template-columns:repeat(auto-fill,minmax(280px,1fr))"></div>
-
-  <div id="sesiPanel" class="card panel" hidden>
-    <div class="panel-head">
-      <div>
-        <h2 id="sesiTitle">Sesi</h2>
-        <p class="muted" style="margin:2px 0 0;font-size:13px" id="sesiSub"></p>
-      </div>
-      <div class="row">
-        <button class="btn gold" id="sesiToday"><i data-lucide="calendar-plus"></i> Buka Sesi Hari Ini</button>
-        <button class="btn" id="sesiAdd"><i data-lucide="plus"></i> Sesi Lain</button>
-      </div>
-    </div>
-    <div class="table-wrap" style="border-radius:12px;box-shadow:none">
-      <table class="table">
-        <thead><tr><th>Tanggal</th><th>Jam</th><th class="hide-sm-col">Keterangan</th><th>Hadir</th><th>Status</th><th style="text-align:right">Aksi</th></tr></thead>
-        <tbody id="sesiBody"></tbody>
-      </table>
-    </div>
-  </div>
+  <div id="prGrid" style="display:grid;gap:16px"></div>
 </section>
 
 <script>
 (function () {
   var $ = App.$;
   var HARI = ['Ahad', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Setiap hari', 'Lainnya'];
-  var state = { rows: [], kelompok: [], selected: null, sesi: null };
+  var state = { rows: [], kelompok: [] };
 
   function load() {
     return App.api('listPrograms').then(function (d) {
       state.rows = d.rows; state.kelompok = d.kelompok;
       renderPrograms();
-      if (state.selected) {
-        if (state.rows.some(function (p) { return p.id_program === state.selected; })) loadSesi();
-        else { state.selected = null; $('#sesiPanel').hidden = true; }
-      }
     }).catch(function (e) { App.toast(e.message, 'err'); });
   }
 
+  function hariIni(p) { return new RegExp('setiap hari|' + App.tgl(App.today(), true).split(',')[0], 'i').test(p.jadwal || ''); }
+  function berjalan(p) { return p.hari_ini.filter(function (s) { return s.status === 'Dibuka'; }); }
+  function jumlahHadir(list) { return list.reduce(function (n, s) { return n + s.hadir; }, 0); }
+
+  /** Satu kartu = satu tombol utama: Mulai absen → Selesaikan → Lanjutkan (bila perlu dibuka lagi). */
+  function kartu(p) {
+    var jalan = berjalan(p), beres = !jalan.length && p.hari_ini.length, utama, status;
+    if (jalan.length) {
+      status = '<div class="pr-status jalan"><b>Absen sedang berjalan</b><span>' + jumlahHadir(jalan) + ' dari ' + p.jumlah_peserta + ' jamaah sudah hadir</span></div>';
+      utama = '<button class="btn primary block" data-act="selesai"><i data-lucide="check"></i> Selesaikan absen</button>';
+    } else if (beres) {
+      status = '<div class="pr-status"><b>Absen hari ini sudah selesai</b><span>' + jumlahHadir(p.hari_ini) + ' jamaah hadir</span></div>';
+      utama = '<button class="btn block" data-act="lanjut"><i data-lucide="rotate-ccw"></i> Lanjutkan absen</button>';
+    } else {
+      status = '';
+      utama = p.status === 'Aktif' ? '<button class="btn ' + (hariIni(p) ? 'primary' : 'gold') + ' block" data-act="mulai"><i data-lucide="play"></i> Mulai absen hari ini</button>' : '';
+    }
+    return '<div class="card prog-card" data-id="' + App.esc(p.id_program) + '">' +
+      '<div class="row between"><h3 style="margin:0">' + App.esc(p.nama_program) + '</h3>' + App.statusBadge(p.status) + '</div>' +
+      (p.deskripsi ? '<p class="muted" style="margin:0">' + App.esc(p.deskripsi) + '</p>' : '') +
+      '<div class="meta">' + (p.jadwal ? '<span><i data-lucide="clock"></i>' + App.esc(p.jadwal) + '</span>' : '') +
+        '<span title="' + App.esc(p.kelompok_peserta || 'Semua jamaah aktif') + '"><i data-lucide="users"></i>' + p.jumlah_peserta + ' peserta</span></div>' +
+      '<div class="pr-kaki">' + status + utama +
+        (p.belum_selesai.length ? '<button class="btn block pr-lama" data-act="lama">' + p.belum_selesai.length + ' absen lama belum diselesaikan</button>' : '') +
+        '<div class="row between"><button class="link" data-act="riwayat">Riwayat (' + p.jumlah_sesi + ' pertemuan)</button>' +
+          '<span class="actions"><button class="btn" data-act="edit" title="Ubah program" aria-label="Ubah ' + App.esc(p.nama_program) + '"><i data-lucide="pencil"></i></button>' +
+          '<button class="btn" data-act="del" title="Hapus program" aria-label="Hapus ' + App.esc(p.nama_program) + '"><i data-lucide="trash-2"></i></button></span></div>' +
+      '</div></div>';
+  }
   function renderPrograms() {
-    $('#prGrid').innerHTML = state.rows.length ? state.rows.map(function (p) {
-      var groups = p.kelompok_peserta ? p.kelompok_peserta.split(',').map(function (g) { return '<span class="chip">' + App.esc(g.trim()) + '</span>'; }).join('') : '<span class="chip gold">Semua jamaah aktif</span>';
-      return '<div class="card prog-card' + (state.selected === p.id_program ? ' selected' : '') + '" data-id="' + App.esc(p.id_program) + '">' +
-        '<div class="row between"><span class="dim mono">' + App.esc(p.id_program) + '</span>' + App.statusBadge(p.status) + '</div>' +
-        '<h3 style="margin:0;font-size:1.2rem">' + App.esc(p.nama_program) + '</h3>' +
-        (p.deskripsi ? '<p class="muted" style="margin:0">' + App.esc(p.deskripsi) + '</p>' : '') +
-        '<div class="meta"><span><i data-lucide="clock"></i>' + App.esc(p.jadwal || '—') + '</span>' +
-          '<span><i data-lucide="users"></i>' + p.jumlah_peserta + ' peserta</span>' +
-          '<span><i data-lucide="calendar-days"></i>' + p.jumlah_sesi + ' sesi</span></div>' +
-        '<div>' + groups + '</div>' +
-        '<div class="row" style="margin-top:4px">' +
-          '<button class="btn primary sm grow" data-act="sesi"><i data-lucide="calendar-check"></i> Kelola Sesi</button>' +
-          '<button class="btn sm" data-act="edit" title="Edit"><i data-lucide="pencil"></i></button>' +
-          '<button class="btn sm" data-act="del" title="Hapus"><i data-lucide="trash-2"></i></button>' +
-        '</div></div>';
-    }).join('') : '<div class="card empty">Belum ada program. Klik "Tambah Program".</div>';
+    var hari = [], lain = [];
+    state.rows.forEach(function (p) { (p.hari_ini.length || (p.status === 'Aktif' && hariIni(p)) ? hari : lain).push(p); });
+    function kelompok(judul, list) { return list.length ? '<div><h2>' + judul + '</h2><div class="pr-grid">' + list.map(kartu).join('') + '</div></div>' : ''; }
+    $('#prGrid').innerHTML = state.rows.length ? kelompok('Program hari ini', hari) + kelompok(hari.length ? 'Program lainnya' : 'Semua program', lain)
+      : '<div class="card empty">Belum ada program. Klik "Tambah Program".</div>';
     App.icons();
+  }
+
+  /* ---------------- Mulai & selesaikan absen ---------------- */
+  function jalankan(btn, kerja, pesan) {
+    return App.busy(btn, kerja().then(load)).then(function () { App.toast(pesan, 'ok'); }).catch(function (e) { App.toast(e.message, 'err', 5000); load(); });
+  }
+  function ubahStatus(list, status) {   // satu per satu supaya tidak saling menunggu kunci database
+    return list.reduce(function (q, s) { return q.then(function () { return App.api('setSesiStatus', s.id_sesi, status); }); }, Promise.resolve());
+  }
+  function mulai(p, btn) {
+    jalankan(btn, function () {
+      return App.api('saveSesi', { id_program: p.id_program, tanggal: App.today(), jam_mulai: jamDefault(p) || App.jam(App.nowStr()), status: 'Dibuka', keterangan: '' });
+    }, 'Absen ' + p.nama_program + ' dimulai. Petugas sudah bisa scan.');
+  }
+  function selesai(p, btn) {
+    var list = berjalan(p);
+    App.confirm('Selesaikan absen ' + p.nama_program + '?', jumlahHadir(list) + ' dari ' + p.jumlah_peserta + ' jamaah sudah hadir. Setelah selesai, petugas tidak bisa scan lagi.', 'Selesaikan').then(function (ya) {
+      if (ya) jalankan(btn, function () { return ubahStatus(list, 'Ditutup'); }, 'Absen ' + p.nama_program + ' sudah selesai');
+    });
+  }
+  function selesaikanLama(p, btn) {
+    App.confirm('Selesaikan ' + p.belum_selesai.length + ' absen lama?', p.nama_program + ': ' + p.belum_selesai.map(function (s) { return App.tgl(s.tanggal) + ' (' + s.hadir + ' hadir)'; }).join(', ') + '. Data hadirnya tetap tersimpan.', 'Selesaikan semua').then(function (ya) {
+      if (ya) jalankan(btn, function () { return ubahStatus(p.belum_selesai, 'Ditutup'); }, 'Absen lama sudah diselesaikan');
+    });
   }
 
   function programForm(rec) {
@@ -104,7 +124,7 @@
   }
 
   function delProgram(p) {
-    App.confirm('Hapus program?', 'Program "' + p.nama_program + '" akan dihapus permanen. Hanya bisa jika belum punya sesi.', 'Hapus', true)
+    App.confirm('Hapus program?', 'Program "' + p.nama_program + '" akan dihapus permanen. Hanya bisa jika belum pernah dipakai absen.', 'Hapus', true)
       .then(function (ok) {
         if (!ok) return;
         App.loading(true);
@@ -113,99 +133,69 @@
       });
   }
 
-  /* ---------------- Sesi ---------------- */
-  function selectProgram(id) {
-    state.selected = id;
-    renderPrograms();
-    $('#sesiPanel').hidden = false;
-    $('#sesiBody').innerHTML = '<tr><td colspan="6" class="empty">Memuat…</td></tr>';
-    loadSesi().then(function () { $('#sesiPanel').scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+  /* ---------------- Riwayat pertemuan satu program (pop-up) ---------------- */
+  function riwayat(p) {
+    App.modal({
+      title: 'Riwayat ' + p.nama_program, okText: 'Tutup', cancelText: false,
+      html: '<div class="row between" style="margin-bottom:12px"><span class="muted">Klik pensil untuk mengubah tanggal, jam, atau keterangan.</span><button type="button" class="btn sm" data-tambah>Tambah tanggal lain</button></div><div data-daftar><p class="muted">Memuat…</p></div>',
+      onOpen: function (wrap) {
+        wrap.querySelector('.modal-box').classList.add('modal-lg');
+        var box = wrap.querySelector('[data-daftar]'), rows = [];
+        function muat() {
+          return App.api('listSesi', p.id_program).then(function (d) {
+            rows = d.rows;
+            box.innerHTML = rows.length ? '<div class="pr-riwayat">' + rows.map(function (s) {
+              var buka = s.status === 'Dibuka', tgl = App.esc(App.tgl(s.tanggal));
+              return '<div data-id="' + App.esc(s.id_sesi) + '"><span class="grow"><b>' + App.esc(App.tgl(s.tanggal, true)) + '</b><small>' + App.esc([s.jam_mulai, s.hadir + ' hadir', s.keterangan].filter(Boolean).join(' · ')) + '</small></span>' +
+                (buka ? '<button type="button" class="btn sm primary" data-act="selesai">Selesaikan</button>' : '<span class="badge ok">Selesai</span>') +
+                '<span class="actions">' + (buka ? '' : '<button type="button" class="btn" data-act="buka" title="Lanjutkan absen" aria-label="Lanjutkan absen ' + tgl + '"><i data-lucide="rotate-ccw"></i></button>') +
+                '<button type="button" class="btn" data-act="edit" title="Ubah" aria-label="Ubah ' + tgl + '"><i data-lucide="pencil"></i></button>' +
+                (s.tercatat ? '' : '<button type="button" class="btn" data-act="del" title="Hapus" aria-label="Hapus ' + tgl + '"><i data-lucide="trash-2"></i></button>') + '</span></div>';
+            }).join('') + '</div>' : '<div class="empty">Belum ada pertemuan.</div>';
+            App.icons();
+          }).catch(function (e) { box.textContent = e.message; });
+        }
+        function sesudah(teks) { App.toast(teks, 'ok'); muat(); load(); }
+        function gagal(e) { App.toast(e.message, 'err', 5000); }
+        wrap.addEventListener('click', function (e) {
+          if (e.target.closest('[data-tambah]')) return pertemuanForm(p, null).then(function (s) { if (s) sesudah('Pertemuan ' + App.tgl(s.tanggal) + ' ditambahkan'); });
+          var b = e.target.closest('[data-daftar] button[data-act]'); if (!b) return;
+          var id = b.closest('[data-id]').dataset.id, s = rows.filter(function (x) { return x.id_sesi === id; })[0], tgl = App.tgl(s.tanggal, true);
+          if (b.dataset.act === 'edit') pertemuanForm(p, s).then(function (x) { if (x) sesudah('Perubahan disimpan'); });
+          else if (b.dataset.act === 'del') App.confirm('Hapus pertemuan?', tgl + ' akan dihapus. Belum ada absen yang tercatat.', 'Hapus', true).then(function (ya) { if (ya) App.busy(b, App.api('deleteSesi', id)).then(function () { sesudah('Pertemuan dihapus'); }).catch(gagal); });
+          else {
+            var buka = b.dataset.act === 'buka';
+            App.confirm(buka ? 'Lanjutkan absen?' : 'Selesaikan absen?', tgl + (buka ? ' akan dibuka lagi supaya petugas bisa scan.' : ', ' + s.hadir + ' hadir. Petugas tidak bisa scan lagi.'), buka ? 'Lanjutkan' : 'Selesaikan').then(function (ya) {
+              if (ya) App.busy(b, App.api('setSesiStatus', id, buka ? 'Dibuka' : 'Ditutup')).then(function () { sesudah(buka ? 'Absen dilanjutkan' : 'Absen sudah selesai'); }).catch(gagal);
+            });
+          }
+        });
+        muat();
+      }
+    });
   }
 
-  function loadSesi() {
-    return App.api('listSesi', state.selected).then(function (d) {
-      state.sesi = d;
-      $('#sesiTitle').textContent = 'Sesi · ' + d.program.nama_program;
-      $('#sesiSub').textContent = d.rows.length + ' sesi · ' + d.peserta + ' peserta · jadwal ' + (d.program.jadwal || '—');
-      var today = App.today();
-      $('#sesiBody').innerHTML = d.rows.length ? d.rows.map(function (s) {
-        var open = s.status === 'Dibuka';
-        return '<tr data-id="' + App.esc(s.id_sesi) + '">' +
-          '<td><b>' + App.esc(App.tgl(s.tanggal, true)) + '</b>' + (s.tanggal === today ? ' <span class="chip gold">Hari ini</span>' : '') + '</td>' +
-          '<td class="mono">' + App.esc(s.jam_mulai || '–') + '</td>' +
-          '<td class="hide-sm-col">' + App.esc(s.keterangan) + '</td>' +
-          '<td class="mono">' + s.hadir + ' / ' + d.peserta + '</td>' +
-          '<td>' + App.statusBadge(s.status) + '</td>' +
-          '<td><div class="actions">' +
-            '<button class="btn" data-act="toggle" title="' + (open ? 'Tutup sesi' : 'Buka sesi') + '"><i data-lucide="' + (open ? 'lock' : 'lock-open') + '"></i></button>' +
-            '<button class="btn" data-act="edit" title="Edit"><i data-lucide="pencil"></i></button>' +
-            '<button class="btn" data-act="del" title="Hapus"><i data-lucide="trash-2"></i></button>' +
-          '</div></td></tr>';
-      }).join('') : '<tr><td colspan="6" class="empty">Belum ada sesi. Klik "Buka Sesi Hari Ini".</td></tr>';
-      App.icons();
-    }).catch(function (e) { App.toast(e.message, 'err'); });
-  }
-
-  function jamDefault() {
-    var m = (state.sesi && state.sesi.program.jadwal || '').match(/(\d{1,2})[:.](\d{2})/);
+  function jamDefault(p) {
+    var m = (p.jadwal || '').match(/(\d{1,2})[:.](\d{2})/);
     return m ? ('0' + m[1]).slice(-2) + ':' + m[2] : '';
   }
 
-  function sesiForm(rec) {
-    var isEdit = !!rec;
-    App.formModal({
-      title: isEdit ? 'Edit Sesi · ' + rec.id_sesi : 'Tambah Sesi',
-      values: rec || { tanggal: App.today(), jam_mulai: jamDefault(), status: 'Dibuka' },
+  function pertemuanForm(p, rec) {
+    return App.formModal({
+      title: rec ? 'Ubah pertemuan' : 'Tambah tanggal lain',
+      values: rec || { tanggal: App.today(), jam_mulai: jamDefault(p), status: 'Ditutup' },
       html: '<div class="form-grid">' +
-        '<label class="field"><span>Tanggal *</span><input class="input" type="date" name="tanggal" required></label>' +
+        '<label class="field"><span>Tanggal</span><input class="input" type="date" name="tanggal" required></label>' +
         '<label class="field"><span>Jam mulai</span><input class="input" type="time" name="jam_mulai"></label>' +
         '<label class="field full"><span>Keterangan</span><input class="input" name="keterangan" placeholder="mis. Tema: Adab menuntut ilmu"></label>' +
-        '<label class="field"><span>Status</span><select class="input" name="status"><option>Dibuka</option><option>Ditutup</option></select></label>' +
+        '<label class="field full"><span>Keadaan absen</span><select class="input" name="status"><option value="Dibuka">Berjalan: petugas bisa scan</option><option value="Ditutup">Selesai: tidak bisa scan</option></select></label>' +
         '</div>',
       onSubmit: function (v) {
-        v.id_program = state.selected;
-        if (isEdit) v.id_sesi = rec.id_sesi;
+        v.id_program = p.id_program;
+        if (rec) v.id_sesi = rec.id_sesi;
         return App.api('saveSesi', v);
       }
-    }).then(function (saved) {
-      if (!saved) return;
-      App.toast('Sesi ' + App.tgl(saved.tanggal) + ' disimpan', 'ok');
-      load();
     });
-  }
-
-  function openToday(btn) {
-    var nama = state.sesi ? state.sesi.program.nama_program : 'program ini';
-    App.confirm('Buka sesi hari ini?', 'Sesi ' + nama + ' tanggal ' + App.tgl(App.today(), true) + ' akan dibuka dan bisa langsung di-scan petugas.').then(function (yes) {
-      if (!yes) return;
-      App.busy(btn, App.api('saveSesi', { id_program: state.selected, tanggal: App.today(), jam_mulai: jamDefault(), status: 'Dibuka', keterangan: '' }))
-        .then(function () { App.toast('Sesi hari ini dibuka', 'ok'); load(); })
-        .catch(function (e) { App.toast(e.message, 'err', 5000); });
-    });
-  }
-
-  function sesiAction(act, s) {
-    if (act === 'edit') return sesiForm(s);
-    if (act === 'toggle') {
-      var to = s.status === 'Dibuka' ? 'Ditutup' : 'Dibuka';
-      return App.confirm(to === 'Ditutup' ? 'Tutup sesi?' : 'Buka kembali sesi?',
-        'Sesi ' + App.tgl(s.tanggal, true) + (to === 'Ditutup' ? ' akan ditutup — petugas tidak bisa scan lagi.' : ' akan dibuka kembali untuk scan.'), '', to === 'Ditutup')
-        .then(function (yes) {
-          if (!yes) return;
-          App.loading(true);
-          return App.api('setSesiStatus', s.id_sesi, to).then(function () {
-            App.toast('Sesi ' + App.tgl(s.tanggal) + ' ' + to.toLowerCase(), 'ok'); return loadSesi();
-          }).catch(function (e) { App.toast(e.message, 'err'); }).finally(function () { App.loading(false); });
-        });
-    }
-    if (act === 'del') {
-      App.confirm('Hapus sesi?', 'Sesi ' + App.tgl(s.tanggal, true) + ' akan dihapus. Hanya bisa jika belum ada absensi.', 'Hapus', true).then(function (ok) {
-        if (!ok) return;
-        App.loading(true);
-        App.api('deleteSesi', s.id_sesi).then(function () { App.toast('Sesi dihapus', 'ok'); return load(); })
-          .catch(function (e) { App.toast(e.message, 'err', 5000); }).finally(function () { App.loading(false); });
-      });
-    }
   }
 
   /* ---------------- Event ---------------- */
@@ -213,20 +203,17 @@
     var b = e.target.closest('button[data-act]'); if (!b) return;
     var id = b.closest('[data-id]').dataset.id;
     var p = state.rows.filter(function (x) { return x.id_program === id; })[0];
-    if (b.dataset.act === 'sesi') selectProgram(id);
+    if (b.dataset.act === 'mulai') mulai(p, b);
+    else if (b.dataset.act === 'selesai') selesai(p, b);
+    else if (b.dataset.act === 'lanjut') jalankan(b, function () { return ubahStatus(p.hari_ini.slice(-1), 'Dibuka'); }, 'Absen dilanjutkan. Petugas sudah bisa scan.');
+    else if (b.dataset.act === 'lama') selesaikanLama(p, b);
+    else if (b.dataset.act === 'riwayat') riwayat(p);
     else if (b.dataset.act === 'edit') programForm(p);
     else delProgram(p);
   });
-  $('#sesiAdd').addEventListener('click', function () { sesiForm(null); });
-  $('#sesiToday').addEventListener('click', function () { openToday(this); });
-  $('#sesiBody').addEventListener('click', function (e) {
-    var b = e.target.closest('button[data-act]'); if (!b) return;
-    var id = b.closest('tr').dataset.id;
-    sesiAction(b.dataset.act, state.sesi.rows.filter(function (s) { return s.id_sesi === id; })[0]);
-  });
 
   Admin.register('program', {
-    title: 'Program & Sesi', nav: 'Program & Sesi', subtitle: 'Pilih program untuk mengelola sesinya', icon: 'calendar-range', show: load,
+    title: 'Atur Program', nav: 'Atur Program', subtitle: 'Klik Mulai saat acara dimulai, lalu Selesaikan kalau sudah beres', icon: 'calendar-range', show: load,
     actions: [{ label: 'Tambah Program', icon: 'plus', cls: 'primary', onClick: function () { programForm(null); } }]
   });
 })();

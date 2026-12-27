@@ -44,7 +44,7 @@ function simpanFotoJamaah(token, idJamaah, foto, thumb, idSesi) {
     var s;
     if (idSesi) {
       var sesi = findBy_('SESI', 'id_sesi', idSesi);
-      if (!sesi) throw new Error('Sesi tidak ditemukan.');
+      if (!sesi) throw new Error('Pertemuan tidak ditemukan.');
       s = requireAuth_(token, 'petugas', sesi.id_program);
       if (s.role !== 'admin' && (sesi.status !== 'Dibuka' || sesi.tanggal !== today_())) throw new Error('Unggah foto hanya bisa saat bertugas.');
     } else {

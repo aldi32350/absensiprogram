@@ -480,9 +480,9 @@
   };
 
   App.statusBadge = function (st) {
-    var cls = { 'Aktif': 'ok', 'Dibuka': 'ok', 'Hadir': 'ok', 'Nonaktif': 'err', 'Ditutup': '', 'Selesai': '',
+    var cls = { 'Aktif': 'ok', 'Dibuka': 'warn', 'Hadir': 'ok', 'Nonaktif': 'err', 'Ditutup': '', 'Selesai': '',
                 'Izin': 'info', 'Sakit': 'warn', 'Alpa': 'err' }[st];
-    return '<span class="badge ' + (cls || '') + '">' + App.esc(st || '-') + '</span>';
+    return '<span class="badge ' + (cls || '') + '">' + App.esc({ Dibuka: 'Belum selesai', Ditutup: 'Selesai' }[st] || st || '-') + '</span>';
   };
 
   /* ---------- Tabel di HP tampil sebagai kartu: tiap sel diberi label judul kolomnya (lihat desain.html) ---------- */
@@ -546,20 +546,6 @@
     return App.call('getProfilPublik').then(App.applyBrand).catch(function () {});
   };
 
-  /* ---------- Tema terang / gelap (dipakai login & panel admin) ---------- */
-  App.applyTheme = function (t) {
-    document.documentElement.setAttribute('data-theme', t);
-    App.store.set('absensi_tema', t);
-    App.$$('[data-tema] span').forEach(function (b) { b.textContent = t === 'dark' ? 'Mode terang' : 'Mode gelap'; });
-  };
-  App.initTheme = function () {
-    App.applyTheme(App.store.get('absensi_tema', '') === 'dark' ? 'dark' : 'light');   // bawaan terang, sama dengan Program MMB
-    App.$$('[data-tema]').forEach(function (b) {
-      if (b._themeBound) return; b._themeBound = true;
-      b.addEventListener('click', function () { App.applyTheme(document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark'); });
-    });
-  };
-
   /* ---------- Foto jamaah: selalu dikonversi ke WebP sebelum diunggah ---------- */
   /**
    * File gambar (kamera / galeri) → { foto, thumb } berformat WebP.
@@ -616,6 +602,6 @@
     return (withDay ? HARI[d.getDay()] + ', ' : '') + (+p[2]) + ' ' + BULAN[+p[1] - 1] + ' ' + p[0];
   };
 
-  document.addEventListener('DOMContentLoaded', function () { App.mountLogos(); App.initTheme(); App.icons(); App.loadBrand(); });
+  document.addEventListener('DOMContentLoaded', function () { App.mountLogos(); App.icons(); App.loadBrand(); });
 })();
 </script>

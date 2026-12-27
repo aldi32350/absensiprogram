@@ -13,15 +13,8 @@
 
   <div class="toolbar dash-filter">
     <select class="input" id="dfProgram"><option value="">Semua program</option></select>
-    <label class="rk-date"><span>Dari</span><input class="input" type="date" id="dfDari"></label>
-    <label class="rk-date"><span>Sampai</span><input class="input" type="date" id="dfSampai"></label>
-    <div class="seg dash-preset" role="group" aria-label="Rentang cepat">
-      <button type="button" data-preset="all">Semua</button>
-      <button type="button" data-preset="month">Bulan ini</button>
-      <button type="button" data-preset="30">30 hari</button>
-      <button type="button" data-preset="90">3 bulan</button>
-    </div>
-    <span class="dim" id="dfInfo"></span>
+    <span class="pilihperiode" data-periode="df"></span><input type="hidden" id="dfDari"><input type="hidden" id="dfSampai">
+    <span id="dfInfo" hidden></span>
   </div>
 
   <div class="stats stats-5">
@@ -59,20 +52,20 @@
 
   <div class="grid-3-1">
     <div class="card panel">
-      <div class="panel-head"><h2>Sesi hari ini</h2><button class="link" data-go="program">Kelola program</button></div>
+      <div class="panel-head"><h2>Program hari ini</h2><button class="link" data-go="program">Atur Program</button></div>
       <div class="dlist" id="dashToday"></div>
     </div>
     <div class="card panel">
-      <div class="panel-head"><h2>Perlu ditutup</h2></div>
+      <div class="panel-head"><h2>Belum diselesaikan</h2></div>
       <div class="dlist" id="dashStale"></div>
     </div>
   </div>
 
   <div class="card panel">
-    <div class="panel-head"><h2>Tren kehadiran per program</h2><span class="dim">% hadir dari peserta · sesi yang sudah ditutup (mengikuti filter)</span></div>
+    <div class="panel-head"><h2>Tren kehadiran per program</h2><span class="dim">% hadir dari peserta · pertemuan yang sudah selesai (mengikuti filter)</span></div>
     <div class="chart-legend" id="trenLegend"></div>
     <div class="chart-box"><canvas id="trenChart" aria-label="Grafik tren persentase kehadiran per program" role="img"></canvas></div>
-    <div id="trenEmpty" class="empty" hidden>Belum ada sesi untuk digambarkan.</div>
+    <div id="trenEmpty" class="empty" hidden>Belum ada pertemuan untuk digambarkan.</div>
   </div>
 </section>
 
@@ -90,23 +83,18 @@
   /* ---------- Grafik tren (Chart.js) ---------- */
   var CHART_URL = 'https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js';
   // Tiga warna pertama sama dengan Program MMB (urutan tetap, tidak diputar ulang); terang & gelap masing-masing.
-  var SERIES = {
-    light: ['#0a7d5a', '#c98f0e', '#2b6298', '#d4567f', '#6b4fa3', '#5b6a62'],
-    dark:  ['#3987e5', '#d95926', '#199e70', '#c98500', '#d55181', '#0ca30c']
-  };
-  var chart = null, lastTren = null;
+  var SERIES = ['#0a7d5a', '#c98f0e', '#2b6298', '#d4567f', '#6b4fa3', '#5b6a62'];
+  var chart = null;
   function cssVar(n) { return getComputedStyle(document.body).getPropertyValue(n).trim(); }
 
   function drawTren(tren) {
-    lastTren = tren;
     var box = App.$('#trenChart').parentNode;
     var has = tren && tren.length;
     box.hidden = !has; App.$('#trenEmpty').hidden = !!has; App.$('#trenLegend').hidden = !has || tren.length < 2;
     if (!has) return;
     var series = tren.slice(0, 6);   // maks. 6 garis agar tetap terbaca
     App.loadScript(CHART_URL).then(function () {
-      var dark = document.documentElement.getAttribute('data-theme') === 'dark';
-      var pal = SERIES[dark ? 'dark' : 'light'];
+      var pal = SERIES;
       var labels = {};
       series.forEach(function (s) { s.points.forEach(function (p) { labels[p.tanggal] = true; }); });
       labels = Object.keys(labels).sort();
@@ -152,42 +140,28 @@
       });
     }).catch(function () { App.$('#trenEmpty').hidden = false; App.$('#trenEmpty').textContent = 'Grafik gagal dimuat (periksa koneksi).'; });
   }
-  // Ganti tema → gambar ulang dengan warna mode tersebut.
-  new MutationObserver(function () { if (lastTren && Admin.current === 'dashboard') drawTren(lastTren); })
-    .observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
-
   function item(s, showPct) {
     var pct = s.peserta ? Math.round(s.hadir / s.peserta * 100) : 0;
-    return '<div class="ditem click" data-sesi="' + App.esc(s.id_sesi) + '" data-prog="' + App.esc(s.id_program) + '" title="Lihat rekap sesi">' + dbox(s.tanggal) +
+    return '<div class="ditem click" data-sesi="' + App.esc(s.id_sesi) + '" data-prog="' + App.esc(s.id_program) + '" title="Lihat daftar hadir">' + dbox(s.tanggal) +
       '<div class="dt"><b>' + App.esc(s.nama_program) + '</b><small>' + App.esc(s.jam_mulai || '–') +
         (s.keterangan ? ' · ' + App.esc(s.keterangan) : '') + ' · ' + s.hadir + ' / ' + s.peserta + ' hadir</small></div>' +
       (showPct ? '<div class="pct" title="' + pct + '%"><i style="width:' + pct + '%"></i></div>' : '') +
-      App.statusBadge(s.status) + '</div>';
+      (s.status === 'Dibuka' ? '<button type="button" class="btn sm" data-selesai="' + App.esc(s.id_sesi) + '" data-ket="' + App.esc(s.nama_program + ', ' + App.tgl(s.tanggal, true) + ': ' + s.hadir + ' hadir') + '">Selesaikan</button>' : App.statusBadge(s.status)) + '</div>';
   }
 
   /* ---------- Filter program & tanggal (diingat di browser) ---------- */
   var F = App.store.get('dash_filter', { program: '', dari: '', sampai: '' });
+  // "Bulan ini" yang dipilih kemarin tetap berarti bulan ini, jadi tanggalnya dihitung ulang.
+  if (App.rentangPeriode(F.periode)) Object.assign(F, App.rentangPeriode(F.periode));
+  App.$('[data-periode=df]').dataset.kunci = F.periode || '';
   var lastKpi = null;
   function setFilterInputs() {
     App.$('#dfProgram').value = F.program || '';
     App.$('#dfDari').value = F.dari || '';
     App.$('#dfSampai').value = F.sampai || '';
   }
-  function presetDates(p) {
-    var t = App.today();
-    if (p === 'all') return { dari: '', sampai: '' };
-    if (p === 'month') return { dari: t.substring(0, 8) + '01', sampai: t };
-    var d = new Date(); d.setDate(d.getDate() - (+p - 1));
-    return { dari: d.getFullYear() + '-' + App.pad(d.getMonth() + 1) + '-' + App.pad(d.getDate()), sampai: t };
-  }
-  function markPreset() {
-    App.$$('.dash-preset [data-preset]').forEach(function (b) {
-      var r = presetDates(b.dataset.preset);
-      b.setAttribute('aria-pressed', String(r.dari === (F.dari || '') && r.sampai === (F.sampai || '')));
-    });
-  }
   function applyFilter() {
-    F = { program: App.$('#dfProgram').value, dari: App.$('#dfDari').value, sampai: App.$('#dfSampai').value };
+    F = { program: App.$('#dfProgram').value, dari: App.$('#dfDari').value, sampai: App.$('#dfSampai').value, periode: App.$('[data-periode=df]').dataset.kunci || '' };
     App.store.set('dash_filter', F);
     show();
   }
@@ -239,7 +213,7 @@
     var s = App.session || {};
     App.$('#dashGreeting').textContent = salam() + ', ' + (s.nama || 'Admin');
     Admin.setSubtitle(App.tgl(App.today(), true));
-    setFilterInputs(); markPreset();
+    setFilterInputs();
     return App.api('getDashboardSummary', F).then(function (d) {
       var sel = App.$('#dfProgram');
       sel.innerHTML = '<option value="">Semua program</option>' + d.programs.map(function (p) {
@@ -248,14 +222,13 @@
       sel.value = d.filter.program || '';
       renderKpi(d.kpi, d);
       App.$('#dashNote').innerHTML = d.sesiDibuka
-        ? 'Ada <b>' + d.sesiDibuka + ' sesi dibuka</b> hari ini · ' + d.hadirHariIni + ' jamaah sudah hadir.'
-        : 'Belum ada sesi dibuka hari ini. ' + d.programAktif + ' program aktif.';
-      if (d.jumlahBelumDitutup) App.$('#dashNote').innerHTML += ' <b class="bad">' + d.jumlahBelumDitutup + ' sesi lama</b> belum ditutup.';
+        ? 'Ada <b>' + d.sesiDibuka + ' program berjalan</b> hari ini · ' + d.hadirHariIni + ' jamaah sudah hadir.'
+        : 'Belum ada program yang dimulai hari ini. ' + d.programAktif + ' program aktif.';
+      if (d.jumlahBelumDitutup) App.$('#dashNote').innerHTML += ' <b class="bad">' + d.jumlahBelumDitutup + ' absen lama</b> belum diselesaikan.';
       App.$('#dashToday').innerHTML = d.sesiHariIni.length ? d.sesiHariIni.map(function (x) { return item(x, true); }).join('')
-        : '<div class="empty">Tidak ada sesi hari ini.<br><button class="btn primary sm" data-go="program" style="margin-top:10px">Buka sesi di menu Program</button></div>';
+        : '<div class="empty">Belum ada program yang dimulai hari ini.<br><button class="btn primary sm" data-go="program" style="margin-top:10px">Mulai absen</button></div>';
       App.$('#dashStale').innerHTML = d.belumDitutup.length ? d.belumDitutup.map(function (x) { return item(x, false); }).join('')
-        : '<div class="empty">Semua sesi lama sudah ditutup 👍</div>';
-      Admin.setCount('dashboard', d.jumlahBelumDitutup, true);
+        : '<div class="empty">Semua sudah diselesaikan.</div>';
       drawTren(d.tren);
       App.call('getProfilPublik').then(function (p) {
         App.applyBrand(p);
@@ -266,19 +239,15 @@
   }
 
   App.$('#dfProgram').addEventListener('change', applyFilter);
-  App.$('#dfDari').addEventListener('change', applyFilter);
   App.$('#dfSampai').addEventListener('change', applyFilter);
-  App.$$('.dash-preset [data-preset]').forEach(function (b) {
-    b.addEventListener('click', function () {
-      var r = presetDates(b.dataset.preset);
-      App.$('#dfDari').value = r.dari; App.$('#dfSampai').value = r.sampai;
-      applyFilter();
-    });
-  });
 
   App.$('#view-dashboard').addEventListener('click', function (e) {
     var k = e.target.closest('[data-kat]'); if (k) return showKategori(k.dataset.kat);
     var b = e.target.closest('[data-go]'); if (b) return Admin.go(b.dataset.go);
+    var x = e.target.closest('[data-selesai]');
+    if (x) return App.confirm('Selesaikan absen?', x.dataset.ket + '. Setelah selesai, petugas tidak bisa scan lagi.', 'Selesaikan').then(function (ya) {
+      if (ya) App.busy(x, App.api('setSesiStatus', x.dataset.selesai, 'Ditutup')).then(function () { App.toast('Absen sudah selesai', 'ok'); show(); }).catch(function (err) { App.toast(err.message, 'err'); });
+    });
     var s = e.target.closest('[data-sesi]'); if (s) Admin.go('rekap', { program: s.dataset.prog, sesi: s.dataset.sesi });
   });
 

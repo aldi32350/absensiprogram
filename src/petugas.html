@@ -1,6 +1,6 @@
 <!-- petugas.html — KELOLA USER: semua akun login selain admin (petugas absensi, pendataan, fasilitator).
      Admin menentukan peran setiap akun; semua login memakai username + password.
-     Fasilitator dibuat per ORANG di sini; pasangan & kelasnya diatur di menu Fasilitator. -->
+     Fasilitator dibuat per ORANG di sini; pasangan & kelasnya diatur di menu Data Fasilitator. -->
 <section id="view-petugas" hidden>
   <div class="toolbar">
     <div class="input-wrap search">
@@ -20,7 +20,7 @@
       <tbody id="ptBody"><tr><td colspan="6" class="empty">Memuat…</td></tr></tbody>
     </table>
   </div>
-  <p class="dim" style="margin:10px 2px 0;font-size:12.5px">Semua akun masuk lewat halaman login yang sama dengan <b>username + password</b>. Peran menentukan halaman yang terbuka. Pasangan &amp; kelas fasilitator diatur di menu <b>Fasilitator</b>.</p>
+  <p class="dim" style="margin:10px 2px 0;font-size:12.5px">Semua akun masuk lewat halaman login yang sama dengan <b>username + password</b>. Peran menentukan halaman yang terbuka. Pasangan &amp; kelas fasilitator diatur di menu <b>Data Fasilitator</b>.</p>
 </section>
 
 <script>
@@ -60,7 +60,6 @@
     var n = { absensi: 0, pendataan: 0, fasilitator: 0 };
     state.rows.forEach(function (r) { n[r.jenis]++; });
     if (Admin.current === 'petugas') Admin.setSubtitle(state.rows.length + ' akun · ' + n.absensi + ' petugas absensi · ' + n.pendataan + ' pendataan · ' + n.fasilitator + ' fasilitator');
-    Admin.setCount('petugas', state.rows.length);
     $('#ptBody').innerHTML = list.length ? list.map(function (r) {
       var on = r.status === 'Aktif', pe = PERAN[r.jenis];
       return '<tr data-id="' + esc(r.id_petugas) + '">' +
@@ -97,7 +96,7 @@
             '<input class="input" name="password" type="text" autocomplete="new-password" autocapitalize="none" spellcheck="false"></label>' +
           '<label class="field"><span>Status</span><select class="input" name="status"><option>Aktif</option><option>Nonaktif</option></select></label>' +
         '</div>' +
-        '<p class="dim" data-fasil-info style="margin:0">Setelah disimpan, pasangkan fasilitator ini ke kelasnya di menu <b>Fasilitator</b>.</p>' +
+        '<p class="dim" data-fasil-info style="margin:0">Setelah disimpan, pasangkan fasilitator ini ke kelasnya di menu <b>Data Fasilitator</b>.</p>' +
         '<div class="field" data-prog-field><span>Program yang ditangani</span>' +
         (state.programs.length ? '<div class="check-grid">' + state.programs.map(function (p) {
           return '<label class="check"><input type="checkbox" data-multi name="program_ids" value="' + esc(p.id_program) + '">' +

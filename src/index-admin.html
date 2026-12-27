@@ -3,16 +3,13 @@
 <head>
   <base target="_top">
   <meta charset="utf-8">
-  <script>
-    // Terapkan tema tersimpan sebelum render (hindari kedip).
-    try { var th = JSON.parse(localStorage.getItem('absensi_tema') || '""'); if (th !== 'dark') th = 'light'; document.documentElement.setAttribute('data-theme', th); } catch (e) {}
-  </script>
   <?!= include('styles') ?>
   <?!= include('desain') ?>
 </head>
 <body class="theme-kk auth-on" data-app-url="<?= appUrl ?>" data-login="<?= params.login || '' ?>">
   <div class="blobs" aria-hidden="true"><span></span><span></span><span></span></div>
   <?!= include('scripts') ?>
+  <?!= include('periode') ?>
 
   <script>
   /*
@@ -21,22 +18,44 @@
    */
   window.Admin = {
     views: {}, order: [], current: null, role: 'admin',
+    /** Urutan menu samping. Menu dengan beberapa halaman menampilkannya sebagai tab. */
+    MENU: [
+      { nav: 'Dashboard', views: ['dashboard'] },
+      { nav: 'Rekap & Laporan', views: ['rekap'] },
+      { nav: 'Data Jamaah', views: ['jamaah'] },
+      { nav: 'Data Fasilitator', views: ['fasilitator', 'laporan'] },
+      { nav: 'Jamaah Kelas Saya', views: ['lapor'] },
+      { nav: 'Atur Program', views: ['program'] },
+      { nav: 'Kelola User', views: ['petugas'] },
+      { nav: 'Pengaturan', icon: 'settings', views: ['profil', 'kartu', 'password'] }
+    ],
+    /** Menu yang boleh dilihat peran ini, hanya berisi halaman yang boleh dibuka. */
+    menus: function () {
+      var self = this;
+      return this.MENU.map(function (m) {
+        var v = m.views.filter(function (k) { return self.views[k] && self.can(self.views[k]); });
+        return { nav: m.nav, views: v, icon: m.icon || (v[0] && self.views[v[0]].icon) };
+      }).filter(function (m) { return m.views.length; });
+    },
     register: function (key, def) { this.views[key] = def; this.order.push(key); },
     /** Halaman/aksi tanpa `roles` = khusus admin. roles: ['admin','pendataan'] = boleh untuk petugas pendataan juga. */
     can: function (def) {
       if (def && def.only) return def.only.indexOf(this.role) !== -1;   // only: ['fasilitator'] = khusus peran itu (admin pun tidak)
       return this.role === 'admin' || !!(def && def.roles && def.roles.indexOf(this.role) !== -1);
     },
-    allowedViews: function () { var self = this; return this.order.filter(function (k) { return self.can(self.views[k]); }); },
     go: function (key, arg) {
-      if (!this.views[key] || !this.can(this.views[key])) key = this.allowedViews()[0];
-      var self = this, v = this.views[key];
+      if (!this.views[key] || !this.can(this.views[key])) key = this.menus()[0].views[0];
+      var self = this, v = this.views[key], menu = this.menus().filter(function (m) { return m.views.indexOf(key) !== -1; })[0];
       this.order.forEach(function (k) {
         var el = document.getElementById('view-' + k);
         if (el) el.hidden = (k !== key);
       });
-      App.$$('#adminNav button[data-view]').forEach(function (b) { b.classList.toggle('active', b.dataset.view === key); });
-      App.$('#pageTitle').textContent = v.title;
+      App.$$('#adminNav button[data-view]').forEach(function (b) { var on = b.dataset.menu === menu.nav; b.classList.toggle('active', on); if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
+      var tabs = App.$('#pageTabs'), banyak = menu.views.length > 1;
+      tabs.hidden = !banyak;
+      tabs.innerHTML = banyak ? menu.views.map(function (k) { return '<button type="button" data-tab="' + k + '" aria-pressed="' + (k === key) + '">' + App.esc(self.views[k].nav || self.views[k].title) + '</button>'; }).join('') : '';
+      var aktif = tabs.querySelector('[aria-pressed="true"]'); if (aktif) aktif.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      App.$('#pageTitle').textContent = banyak ? menu.nav : v.title;
       this.setSubtitle(v.subtitle || '');
       var act = App.$('#pageActions');
       act.innerHTML = '';
@@ -58,26 +77,16 @@
       window.scrollTo(0, 0);
     },
     setSubtitle: function (t) { App.$('#pageSub').textContent = t || ''; },
-    setCount: function (key, n, bad) {
-      var b = App.$('#adminNav button[data-view="' + key + '"] .count');
-      if (!b) return;
-      b.hidden = !n; b.textContent = n; b.classList.toggle('bad', !!bad);
-    },
     buildNav: function () {
       var self = this;
-      App.$('#adminNav').innerHTML = '<div class="sb-title">Menu</div>' + this.allowedViews().map(function (k) {
-        var v = self.views[k];
-        return '<button type="button" data-view="' + k + '"><i data-lucide="' + v.icon + '"></i>' + App.esc(v.nav || v.title) +
-               '<span class="count" hidden></span></button>';
-      }).join('') +
-        (this.role === 'admin' ? '<div class="sb-title">Akun</div>' +
-          '<button type="button" id="btnAkun"><i data-lucide="key-round"></i>Ganti Password</button>' : '');
+      App.$('#adminNav').innerHTML = this.menus().map(function (m) {
+        return '<button type="button" data-view="' + m.views[0] + '" data-menu="' + m.nav + '"><i data-lucide="' + m.icon + '"></i>' + App.esc(m.nav) + '</button>';
+      }).join('');
       if (!this._navBound) {
         this._navBound = true;
         App.$('#adminNav').addEventListener('click', function (e) {
           var b = e.target.closest('button[data-view]');
           if (b) self.go(b.dataset.view);
-          if (e.target.closest('#btnAkun') && self.onAkun) self.onAkun();
         });
       }
       App.icons();
@@ -99,7 +108,6 @@
           <div class="avatar" id="meAvatar">A</div>
           <div class="who"><div class="n" id="adminName"></div><div class="r" id="adminRole">Admin</div></div>
         </div>
-        <button type="button" data-tema><i data-lucide="sun-moon"></i><span>Mode gelap</span></button>
         <button type="button" class="keluar" id="btnLogoutAdmin"><i data-lucide="log-out"></i>Keluar</button>
       </div>
     </aside>
@@ -117,6 +125,7 @@
         </div>
       </header>
       <main class="content">
+        <div class="seg rk-tabs" id="pageTabs" role="group" aria-label="Bagian halaman" hidden></div>
         <?!= include('dashboard') ?>
         <?!= include('jamaah') ?>
         <?!= include('fasilitator') ?>
@@ -127,6 +136,7 @@
         <?!= include('kehadiran') ?>
         <?!= include('rekap') ?>
         <?!= include('profil') ?>
+        <?!= include('password') ?>
       </main>
     </div>
   </div>
@@ -149,7 +159,7 @@
       App.$('#adminName').textContent = s.nama;
       App.$('#meAvatar').textContent = (s.nama || 'A').split(/\s+/).map(function (w) { return w[0]; }).slice(0, 2).join('').toUpperCase();
       var hash = (location.hash || '').replace('#', '');
-      Admin.go(hash || Admin.order[0]);
+      Admin.go(hash);
       App.guardBack();
     }
     App.showLogin = showLogin;
@@ -172,27 +182,9 @@
 
     Admin.buildNav();
 
-    Admin.onAkun = function () {
-      App.$('#adminApp').classList.remove('nav-open');
-      App.formModal({
-        title: 'Ganti Password Admin',
-        okText: 'Ganti Password',
-        html:
-          '<label class="field"><span>Password lama *</span><input class="input" type="password" name="old" required autocomplete="current-password"></label>' +
-          '<label class="field"><span>Password baru (min. 8 karakter) *</span><input class="input" type="password" name="new1" required autocomplete="new-password"></label>' +
-          '<label class="field"><span>Ulangi password baru *</span><input class="input" type="password" name="new2" required autocomplete="new-password"></label>',
-        onSubmit: function (v) {
-          if (v.new1.length < 8) throw new Error('Password baru minimal 8 karakter.');
-          if (v.new1 !== v.new2) throw new Error('Ulangan password baru tidak sama.');
-          return App.api('changeAdminPassword', v.old, v.new1);
-        }
-      }).then(function (s) {
-        if (!s) return;
-        App.saveSession(s);
-        App.toast('Password berhasil diganti', 'ok');
-      });
-    };
+    App.$('#pageTabs').addEventListener('click', function (e) { var b = e.target.closest('[data-tab]'); if (b) Admin.go(b.dataset.tab); });
 
+    App.pasangPeriode();
     App.enhanceSelects();   // semua filter memakai dropdown profesional
     App.loading(true);
     App.restoreSession(['admin', 'pendataan', 'fasilitator', 'petugas']).then(function (s) {

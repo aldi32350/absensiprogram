@@ -83,7 +83,7 @@ var STATUS_ABSEN_FASIL = ['Hadir', 'Izin', 'Sakit', 'Alpa'];
 function catatAbsenFasil_(f, idSesi, j, status, keterangan) {
   status = STATUS_ABSEN_FASIL.indexOf(status) !== -1 ? status : 'Hadir';
   var sesi = findBy_('SESI', 'id_sesi', idSesi);
-  if (!sesi) throw new Error('Sesi tidak ditemukan. Pilih ulang sesi.');
+  if (!sesi) throw new Error('Pertemuan tidak ditemukan. Pilih ulang programnya.');
   var all = readAll_('ABSENSI'), maxNum = 0, ada = null;
   all.forEach(function (a) {
     if (a.id_sesi === idSesi && a.id_jamaah === j.id_jamaah) ada = a;
@@ -98,7 +98,7 @@ function catatAbsenFasil_(f, idSesi, j, status, keterangan) {
     updateBy_('ABSENSI', 'id_absensi', ada.id_absensi, { status: status, keterangan: ket, id_petugas: f.id_fasilitator });
     return { baru: false, ubah: true, status: status, waktu: ada.waktu_scan, metode: ada.metode, keterangan: ket };
   }
-  if (sesi.status !== 'Dibuka') throw new Error('Sesi sudah ditutup. Absen tidak bisa ditambah lagi.');
+  if (sesi.status !== 'Dibuka') throw new Error('Absen sudah selesai, tidak bisa ditambah lagi.');
   var rec = { id_absensi: 'ABS' + ('000000' + (maxNum + 1)).slice(-6), id_sesi: idSesi, id_program: sesi.id_program,
               id_jamaah: j.id_jamaah, status: status, waktu_scan: now_(), id_petugas: f.id_fasilitator, metode: 'Fasilitator', keterangan: ket };
   appendRow_('ABSENSI', rec);

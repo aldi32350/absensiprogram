@@ -10,7 +10,7 @@ Buka `…/exec?page=admin` di laptop, lalu login dengan username + password.
 
 ### Pertama kali
 1. **Profil Yayasan**: unggah logo, isi nama yayasan, singkatan (mis. MMB), nama masjid/lembaga, dan Instagram. Teks kartu (mis. KARTU / JAMAAH) dan tagline juga diatur di sini. Klik **Simpan Profil**.
-2. **Ganti Password**: menu kiri bawah. Gunakan minimal 8 karakter.
+2. **Ganti Password**: menu **Pengaturan**, tab **Ganti Password**. Gunakan minimal 8 karakter.
 3. **Petugas**: ubah PIN petugas contoh, atau buat petugas baru dan centang program yang ditangani.
 
 ### Data jamaah
@@ -27,28 +27,28 @@ Buka `…/exec?page=admin` di laptop, lalu login dengan username + password.
 - Cek bagian **peringatan** setelah import, misalnya jenis kelamin kosong atau KK tidak 16 digit.
 
 ### Fasilitator
-- Buka menu **Fasilitator** untuk menambah fasilitator (mis. "Khansa & Silma"), mengisi no HP, dan menonaktifkan fasilitator.
+- Buka menu **Data Fasilitator** untuk menambah fasilitator (mis. "Khansa & Silma"), mengisi no HP, dan menonaktifkan fasilitator.
 - Klik **jumlah binaan** untuk melihat jamaah yang didampingi dan menambahkan jamaah lain ke fasilitator tersebut.
 - Di form jamaah, fasilitator cukup **dipilih** dari daftar.
 - **Kelas**: setiap fasilitator (boleh 2 orang, mis. "Dini Lestari & Muhammad Haidar") memegang satu kelas dengan **tingkat** (Iqro' 1 … Qur'an Besar) dan **kategori** (Ibu & Bapak / Remaja & Anak). Tingkat kelas menjadi indikator awal jamaah binaannya sampai fasilitator mengirim laporan pertama.
 - **Akun login fasilitator**: klik ✏️ Edit, lalu isi **Username** dan **PIN** di bagian *Akun login fasilitator*. Tombol 🔑 dipakai untuk reset PIN.
 - **Admin yang menentukan jamaah binaan**: klik 👥, lalu ketik nama jamaah dan tekan **Tambahkan**. Tombol ➖ melepas jamaah dari fasilitator itu.
-- Menu **Laporan Fasilitator** berisi semua laporan (tanggal, jamaah, indikator, Tetap/Lanjut, keterangan), dengan filter fasilitator, tanggal, indikator, dan Tetap/Lanjut. Panel **Posisi jamaah saat ini** menunjukkan berapa jamaah di tiap tingkat Iqro' 1 … Qur'an Besar. Klik baris laporan untuk melihat riwayat jamaah itu.
+- Menu **Data Fasilitator**, tab **Rekapan Fasilitator**, berisi semua laporan (tanggal, jamaah, indikator, Tetap/Lanjut, keterangan), dengan filter fasilitator, tanggal, indikator, dan Tetap/Lanjut. Panel **Posisi jamaah saat ini** menunjukkan berapa jamaah di tiap tingkat Iqro' 1 … Qur'an Besar. Klik baris laporan untuk melihat riwayat jamaah itu.
 
 ### Detail & foto jamaah
 - Klik **baris jamaah** untuk melihat detail lengkap beserta fotonya.
 - Untuk menambah atau mengganti foto: buka **Edit data & foto**, lalu pilih **Ambil foto** (kamera) atau **Pilih file**. Foto otomatis dikecilkan ke format WebP.
 
 ### Kartu jamaah
-1. Buka menu **Kartu Jamaah**, centang jamaah (atau **Pilih semua tampil**), lalu klik **Cetak**.
+1. Buka menu **Pengaturan**, tab **Kartu Jamaah**, lalu centang jamaah (atau **Pilih semua tampil**), lalu klik **Cetak**.
 2. Di dialog cetak, atur: kertas **A4**, skala **100%**, dan centang **Background graphics**.
 3. Potong mengikuti garis putus-putus (9 kartu per halaman). Sebaiknya dilaminasi doff.
-4. Untuk mencetak ulang satu kartu: di menu Jamaah, klik ikon 🪪 di baris jamaah tersebut.
+4. Untuk mencetak ulang satu kartu: di menu Data Jamaah, klik ikon 🪪 di baris jamaah tersebut.
 
-### Program & sesi
-- Klik **Kelola Sesi** di program, lalu **Buka Sesi Hari Ini** (petugas juga bisa membukanya dari HP).
+### Atur Program
+- Saat acara mulai, klik **Mulai absen hari ini** di programnya (petugas juga bisa memulainya dari HP). Kalau sudah beres, klik **Selesaikan absen**. Daftar pertemuan sebelumnya ada di **Riwayat**.
 - Atur **peserta** program lewat edit program, dengan mencentang fasilitator (jamaah binaannya menjadi peserta). Kalau tidak ada yang dicentang, semua jamaah aktif menjadi peserta.
-- Sesi lama yang **lupa ditutup** muncul di Dashboard (panel "Perlu ditutup").
+- Absen lama yang **lupa diselesaikan** muncul di Dashboard (panel "Belum diselesaikan") dan di kartu programnya. Tinggal klik **Selesaikan**.
 
 ### Dashboard & laporan
 - **Dashboard**: pilih program dan tanggal di bagian atas. Klik kartu **Aktif / Sedang / Tidak Aktif** untuk melihat siapa saja.
@@ -59,11 +59,11 @@ Buka `…/exec?page=admin` di laptop, lalu login dengan username + password.
   - **Gambaran Besar**: jumlah hadir semua pertemuan dalam satu layar, disusun per bulan dan pekan (pekan 1 = tanggal 1–7, pekan 2 = 8–14, dst.). Klik tanggal untuk melihat siapa saja yang hadir.
   - **Keaktifan Jamaah**: peringkat dari yang paling rajin. Tombol seperti *12× · 3 org* menyaring menurut jumlah hadir. Klik nama untuk melihat riwayat: total hadir dan rincian tanggal per bulan dan tahun. Pencarian mengenali RT, misalnya *Yani RT 4*.
   - Keduanya bisa disaring menurut program dan tanggal. Hadir di beberapa program pada tanggal yang sama dihitung 1×.
-  - Per Sesi: daftar hadir dan tidak hadir.
+  - Daftar Hadir: daftar hadir dan tidak hadir.
   - Per Program: persentase tiap jamaah.
   - Per Jamaah: riwayat satu jamaah.
   - Per Petugas: jumlah scan tiap petugas.
-- **Koreksi absensi** di Rekap → Per Sesi:
+- **Koreksi absensi** di Rekap → Daftar Hadir:
   - ✏️ ubah status, misalnya Alpa → Izin, dengan alasan
   - 🗑 hapus data
   - **Tandai** untuk jamaah yang terlewat
@@ -78,7 +78,7 @@ Tugasnya melengkapi data master jamaah (foto, tanggal lahir, alamat, KK, dll.) d
 - **Login**: buka `…/exec?page=admin`, pilih tab **Pendataan**, lalu masukkan username + PIN. (Dari halaman petugas, ketuk tab **Pendataan**.)
 - Bisa dibuka di **HP**: data master tampil sebagai kartu (foto, nama, No Jamaah, desa, dan data yang masih kurang), lengkap dengan kolom **cari** dan tombol **Edit** di setiap kartu. Ketuk kartu untuk melihat profil lengkap.
 - Akun petugas **absensi** (mis. untuk scan) tidak bisa login di tab Pendataan. Minta admin membuat akun berjenis Pendataan, atau mengubah jenis tugasnya.
-- Yang terlihat hanya menu **Jamaah**. Filter **Data belum lengkap** langsung aktif, dengan kolom **Kelengkapan** yang menunjukkan data mana yang kurang.
+- Yang terlihat hanya menu **Data Jamaah**. Filter **Data belum lengkap** langsung aktif, dengan kolom **Kelengkapan** yang menunjukkan data mana yang kurang.
 - Klik ✏️ untuk melengkapi data. Kolom yang masih kosong diberi tanda kuning. Unggah foto langsung dari kamera/galeri (otomatis dikecilkan ke WebP).
 - **Tambah Jamaah** di kanan atas untuk mendaftarkan jamaah baru.
 - Petugas pendataan **tidak bisa** mengubah status Aktif/Nonaktif, import, export, cetak kartu, membuka rekap, atau absen scan.
@@ -89,12 +89,12 @@ Tugasnya melengkapi data master jamaah (foto, tanggal lahir, alamat, KK, dll.) d
 > Akun fasilitator dibuat **per orang** oleh admin di **Kelola User** (nama lengkap, username, password). Admin memasangkan 2 fasilitator dalam satu **kelas** di menu **Fasilitator**.
 
 1. Login dengan username + password dari admin.
-2. **Pilih sesi hari ini** (sesi dibuka oleh petugas absensi), lalu tekan **Mulai di sesi ini**. Bila belum ada sesi, tekan *Muat ulang* setelah petugas membuka sesi (atau *Lanjut tanpa sesi* untuk laporan saja).
+2. **Pilih program hari ini**, lalu tekan **Mulai**. Bila belum ada, tekan *Muat ulang* setelah petugas memulai absen (atau *Lanjut tanpa absen* untuk laporan saja).
 3. Ketuk nama jamaah untuk melihat **detail lengkap** (foto, data diri, alamat, KK, total hadir, riwayat laporan) — data diisi admin / tim pendataan (hanya-baca).
-4. Di setiap jamaah binaan terlihat status kehadirannya di sesi itu (*Hadir · scan kartu*, *Hadir · oleh fasilitator*, atau *Belum absen*).
+4. Di setiap jamaah binaan terlihat status kehadirannya hari itu (*Hadir · scan kartu*, *Hadir · oleh fasilitator*, atau *Belum absen*).
    - **Tandai Hadir** → jamaah tercatat HADIR (dobel dengan scan petugas supaya tidak ada yang terlewat; tidak pernah tercatat dua kali).
-   - **Laporkan** → isi indikator (Iqro' 1 … Qur'an Besar), **Tetap / Lanjut**, keterangan → **Kirim** → **Ya**. Jamaah yang dilaporkan **otomatis tercatat HADIR** di sesi tersebut.
-4. Filter: *Belum absen / Sudah hadir*, Tetap / Lanjut / belum dilaporkan, indikator, dan kolom cari. **Ganti sesi** di kartu atas.
+   - **Laporkan** → isi indikator (Iqro' 1 … Qur'an Besar), **Tetap / Lanjut**, keterangan → **Kirim** → **Ya**. Jamaah yang dilaporkan **otomatis tercatat HADIR** di program itu.
+4. Filter: *Belum absen / Sudah hadir*, Tetap / Lanjut / belum dilaporkan, indikator, dan kolom cari. **Ganti program** di kartu atas.
 
 ---
 
@@ -106,8 +106,8 @@ Buka `…/exec` di HP, lalu login dengan username + PIN.
 - iPhone (Safari): tombol Bagikan → **Tambah ke Layar Utama**
 
 ### Mulai absensi
-1. Setelah login, pilih **program**. Kalau hanya ada satu sesi yang dibuka hari ini, aplikasi langsung masuk ke layar scan.
-2. Kalau belum ada sesi, tekan **Buka Sesi Hari Ini**.
+1. Setelah login, pilih **program**. Kalau hanya ada satu absen yang berjalan hari ini, aplikasi langsung masuk ke layar scan.
+2. Kalau absennya belum dimulai, tekan **Mulai Absen Hari Ini**.
 3. **Izinkan kamera** saat diminta.
 
 ### Scan
@@ -131,7 +131,7 @@ Kalau ada jamaah yang **belum terdaftar**, tekan **Daftar Baru** di layar Scan. 
 1. Isi bagian **Wajib diisi** dulu: **Nama Lengkap** dan **Jenis Kelamin**. Bagian lain (Foto, Data Diri, Kontak & Alamat, Lainnya) opsional dan bisa dibuka bila perlu. Yang wajib (*) hanya **Nama Lengkap** dan **Jenis Kelamin**. Desa, Kecamatan, dan Kota sudah terisi otomatis.
 2. Biarkan centang **Langsung catat HADIR** kalau jamaahnya ada di tempat.
 3. Tekan **Kirim**, lalu pilih **Ya**. No Jamaah baru (mis. MIM-0123) langsung muncul. Kartu QR-nya dicetak oleh admin.
-- Pendaftaran hanya bisa saat **bertugas** (sesi hari ini sedang dibuka) dan butuh internet.
+- Pendaftaran hanya bisa saat **bertugas** (absen hari ini sedang berjalan) dan butuh internet.
 - Kalau orangnya ternyata sudah terdaftar (nama + tanggal lahir + HP sama), formulir menolak dan menampilkan No Jamaah-nya.
 
 ### Sinyal hilang?
@@ -148,7 +148,7 @@ Tetap scan seperti biasa. Lencana di kanan atas akan berubah menjadi **Offline �
 
 ### Selesai kegiatan
 1. Buka tab **Daftar** untuk melihat **Sudah Hadir** dan **Belum Hadir**. Tombol **Tandai** bisa dipakai untuk mencatat izin/sakit.
-2. Tekan **Tutup Sesi & Tandai Sisanya Alpa**, lalu konfirmasi. Pastikan lencana sudah **Tersimpan** sebelumnya.
+2. Tekan **Selesaikan & Tandai Sisanya Alpa**, lalu konfirmasi. Pastikan lencana sudah **Tersimpan** sebelumnya.
 3. Tekan **Keluar**.
 
 ### Masalah umum

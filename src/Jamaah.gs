@@ -232,8 +232,8 @@ function importJamaah(token, rows) {
       });
       if (updated) invalidateCache_('DATA_JAMAAH');
       appendRows_('DATA_JAMAAH', added);
-      var fBaru = syncFasilitatorDariJamaah_();   // nama fasilitator baru dari file → masuk menu Fasilitator
-      if (fBaru) warnings.push({ baris: '-', nama: '', info: fBaru + ' fasilitator baru ditambahkan ke menu Fasilitator' });
+      var fBaru = syncFasilitatorDariJamaah_();   // nama fasilitator baru dari file → masuk menu Data Fasilitator
+      if (fBaru) warnings.push({ baris: '-', nama: '', info: fBaru + ' fasilitator baru ditambahkan ke menu Data Fasilitator' });
       logActivity_(s.username, s.role, 'Import jamaah: ' + added.length + ' ditambah, ' + updated + ' diperbarui, ' +
         skipped.length + ' dilewati, ' + warnings.length + ' peringatan');
       return { added: added.length, updated: updated, skipped: skipped, warnings: warnings.slice(0, 300) };

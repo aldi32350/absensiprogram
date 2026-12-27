@@ -36,8 +36,7 @@
 <section id="view-laporan" hidden>
   <div class="toolbar">
     <select class="input" id="lrFasil"><option value="">Semua fasilitator</option></select>
-    <label class="input-wrap" title="Dari tanggal"><input class="input" type="date" id="lrDari"></label>
-    <label class="input-wrap" title="Sampai tanggal"><input class="input" type="date" id="lrSampai"></label>
+    <span class="pilihperiode" data-periode="lr"></span><input type="hidden" id="lrDari"><input type="hidden" id="lrSampai">
     <select class="input" id="lrKeputusan"><option value="">Tetap &amp; Lanjut</option><option>Tetap</option><option>Lanjut</option></select>
     <select class="input" id="lrIndikator"><option value="">Semua indikator</option></select>
     <div class="input-wrap search"><i data-lucide="search"></i><input class="input" id="lrSearch" type="search" placeholder="Cari jamaah…" autocomplete="off"></div>
@@ -135,13 +134,13 @@
   /* ---------- Langkah 1: pilih sesi ---------- */
   function renderPilih() {
     $('#lpMain').hidden = true; $('#lpPilih').hidden = false;
-    if (Admin.current === 'lapor') Admin.setSubtitle('Pilih sesi dulu');
+    if (Admin.current === 'lapor') Admin.setSubtitle('Pilih program dulu');
     var list = F.sesiHariIni;
     $('#lpPilih').innerHTML =
       '<div class="fx-hero"><div class="fx-hero-top"><div class="fx-ava">' + esc(namaDepan().charAt(0).toUpperCase()) + '</div><div>' +
         '<div class="fx-hi">Assalamu\'alaikum, ' + esc(namaDepan()) + '</div>' +
         '<div class="fx-date">' + esc(App.tgl(F.today || App.today(), true)) + '</div></div></div>' + kelasInfo() + '</div>' +
-      '<div class="fx-step"><span>1</span> Pilih sesi (hari ini, atau sesi lalu yang belum ditutup)</div>' +
+      '<div class="fx-step"><span>1</span> Pilih program (hari ini, atau yang lalu dan belum diselesaikan)</div>' +
       (list.length ? list.map(function (s) {
         var buka = s.status === 'Dibuka';
         return '<div class="fx-sesi-opt' + (buka ? ' on' : '') + '">' +
@@ -150,10 +149,10 @@
             (s.jam_mulai ? 'Mulai ' + esc(s.jam_mulai) + ' · ' : '') + s.hadir + ' jamaah hadir</div></div>' +
           '<span class="fx-status ' + (buka ? 'on' : 'off') + '">' + (buka ? 'Dibuka' : 'Ditutup') + '</span>' +
           '<button class="btn ' + (buka ? 'primary' : '') + '" data-pilih="' + esc(s.id_sesi) + '">' + (buka ? 'Mulai' : 'Lihat') + '</button></div>';
-      }).join('') : '<div class="card empty"><b>Belum ada sesi dibuka hari ini.</b><br>Sesi dibuka oleh petugas absensi. Tekan <b>Muat ulang</b> setelah sesi dibuka.</div>') +
+      }).join('') : '<div class="card empty"><b>Belum ada absen yang dimulai hari ini.</b><br>Absen dimulai oleh petugas atau admin. Tekan <b>Muat ulang</b> setelah dimulai.</div>') +
       '<div class="fx-pilih-foot">' +
         '<button class="btn" data-pilih-ulang><i data-lucide="refresh-cw"></i> Muat ulang</button>' +
-        '<button class="btn ghost" data-tanpa-sesi>Lanjut tanpa sesi (hanya laporan)</button>' +
+        '<button class="btn ghost" data-tanpa-sesi>Lanjut tanpa absen (hanya laporan)</button>' +
       '</div>';
     App.icons();
   }
@@ -198,22 +197,21 @@
     var hadirN = F.rows.filter(function (j) { return j.absen && j.absen.status === 'Hadir'; }).length;
     var belum = F.rows.filter(function (j) { return !j.terakhir; }).length;
     if (Admin.current === 'lapor') Admin.setSubtitle(n + ' jamaah · ' + (F.sesi ? hadirN + ' hadir · ' : '') + sudahHariIni + ' dilaporkan hari ini');
-    Admin.setCount('lapor', F.sesi ? n - hadirN : n - sudahHariIni, false);
     $('#lpHello').innerHTML =
       '<div class="fx-hero-top"><div class="fx-ava">' + esc(namaDepan().charAt(0).toUpperCase()) + '</div><div>' +
         '<div class="fx-hi">Assalamu\'alaikum, ' + esc(namaDepan()) + '</div>' +
         '<div class="fx-date">' + esc(App.tgl(F.today, true)) + '</div></div></div>' + kelasInfo() +
       '<div class="fx-stats">' + stat(n, null, 'Jamaah kelas') +
-        (F.sesi ? stat(hadirN, n, 'Hadir di sesi', 'ok') : '') +
+        (F.sesi ? stat(hadirN, n, 'Hadir hari itu', 'ok') : '') +
         stat(sudahHariIni, n, 'Dilaporkan hari ini', 'gold') + stat(belum, null, 'Belum pernah dilaporkan', belum ? 'warn' : '') + '</div>';
     var s = F.sesi;
     $('#lpSesi').innerHTML = s
       ? '<span class="fx-dot ' + (s.status === 'Dibuka' ? 'on' : '') + '"></span><div class="grow"><b>' + esc(s.nama_program) + '</b>' +
           '<div class="dim">' + esc(App.tgl(s.tanggal, true)) + (s.jam_mulai ? ' · ' + esc(s.jam_mulai) : '') + ' · ' +
-          (s.status === 'Dibuka' ? 'sesi dibuka' : 'sesi ditutup — absen tidak bisa ditambah') + '</div></div>' +
-        '<button class="btn" data-ganti-sesi><i data-lucide="repeat"></i><span class="lbl-sm">Ganti sesi</span></button>'
-      : '<span class="fx-dot"></span><div class="grow"><b>Tanpa sesi</b><div class="dim">hanya laporan perkembangan, kehadiran tidak dicatat</div></div>' +
-        '<button class="btn primary" data-ganti-sesi><i data-lucide="calendar-check"></i> Pilih sesi</button>';
+          (s.status === 'Dibuka' ? 'absen sedang berjalan' : 'absen sudah selesai, tidak bisa ditambah') + '</div></div>' +
+        '<button class="btn" data-ganti-sesi><i data-lucide="repeat"></i><span class="lbl-sm">Ganti program</span></button>'
+      : '<span class="fx-dot"></span><div class="grow"><b>Tanpa absen</b><div class="dim">hanya laporan perkembangan, kehadiran tidak dicatat</div></div>' +
+        '<button class="btn primary" data-ganti-sesi><i data-lucide="calendar-check"></i> Pilih program</button>';
     $('#lpAbsenSeg').hidden = !s;
     App.$$('#lpAbsenSeg [data-ab]').forEach(function (b) { b.classList.toggle('on', b.dataset.ab === F.ab); });
     $('#lpCount').textContent = list.length === n ? n + ' jamaah' : 'Menampilkan ' + list.length + ' dari ' + n + ' jamaah';
@@ -291,13 +289,13 @@
     { st: 'Alpa', ic: 'x-circle', ket: 'Tidak datang tanpa kabar' }
   ];
   function openAbsen(j) {
-    if (!bisaCatat()) return App.toast('Sesi sudah ditutup — absen tidak bisa diubah.', 'warn');
+    if (!bisaCatat()) return App.toast('Absen sudah selesai, tidak bisa diubah.', 'warn');
     var awal = j.absen && j.absen.metode === 'Fasilitator' ? j.absen.status : '';
     App.formModal({
       title: (awal ? 'Ubah absen · ' : 'Absen · ') + j.nama,
       okText: 'Simpan Absen',
       confirmTitle: 'Simpan absen?',
-      confirmText: j.nama + ' akan dicatat di sesi ' + F.sesi.nama_program + ' (' + App.tgl(F.sesi.tanggal, true) + ').',
+      confirmText: j.nama + ' akan dicatat di ' + F.sesi.nama_program + ' (' + App.tgl(F.sesi.tanggal, true) + ').',
       values: { status: awal || 'Hadir', keterangan: awal && j.absen.keterangan && j.absen.keterangan.indexOf('Dicatat fasilitator') !== 0 ? j.absen.keterangan : '' },
       html:
         '<div class="lp-form-head">' + App.avatar(j.thumb, j.nama, 52) +
@@ -337,7 +335,7 @@
       title: 'Laporan Jamaah',
       okText: 'Kirim Laporan',
       confirmTitle: 'Kirim laporan?',
-      confirmText: 'Laporan untuk ' + j.nama + ' akan disimpan' + (catat ? ' dan ' + j.nama + ' otomatis tercatat HADIR di sesi hari ini.' : '.'),
+      confirmText: 'Laporan untuk ' + j.nama + ' akan disimpan' + (catat ? ' dan ' + j.nama + ' otomatis tercatat HADIR di program hari ini.' : '.'),
       values: { indikator: saranIndikator(t), keputusan: '' },
       html:
         '<div class="lp-form-head">' + App.avatar(j.thumb, j.nama, 56) +
@@ -468,7 +466,7 @@
   }
 
   function resetRekapAndRender() { R.shown = LR_PAGE; renderRekap(); }
-  ['#lrFasil', '#lrDari', '#lrSampai'].forEach(function (s) { $(s).addEventListener('change', loadRekap); });
+  ['#lrFasil', '#lrSampai'].forEach(function (s) { $(s).addEventListener('change', loadRekap); });
   ['#lrKeputusan', '#lrIndikator'].forEach(function (s) { $(s).addEventListener('change', resetRekapAndRender); });
   $('#lrSearch').addEventListener('input', App.debounce(resetRekapAndRender, 120));
   $('#lrMore').addEventListener('click', function (e) {
@@ -484,7 +482,7 @@
   });
 
   Admin.register('laporan', {
-    title: 'Laporan Fasilitator', nav: 'Laporan Fasilitator', icon: 'book-open-check',
+    title: 'Laporan Fasilitator', nav: 'Rekapan Fasilitator', icon: 'book-open-check',
     subtitle: 'Perkembangan bacaan jamaah dari fasilitator', show: loadRekap
   });
 })();

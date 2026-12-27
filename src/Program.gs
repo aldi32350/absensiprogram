@@ -11,11 +11,16 @@ function listPrograms(token) {
   return respond_(function () {
     requireAuth_(token, 'admin');
     var jamaah = readAll_('DATA_JAMAAH');
-    var sesi = readAll_('SESI');
+    var sesi = readAll_('SESI'), today = today_(), hadir = {};
+    readAll_('ABSENSI').forEach(function (a) { if (a.status === 'Hadir') hadir[a.id_sesi] = (hadir[a.id_sesi] || 0) + 1; });
+    function ringkas(x) { return { id_sesi: x.id_sesi, tanggal: x.tanggal, jam_mulai: x.jam_mulai, status: x.status, hadir: hadir[x.id_sesi] || 0 }; }
     var rows = readAll_('PROGRAM').map(function (p) {
       var o = strip_(p);
       o.jumlah_peserta = pesertaProgram_(p, jamaah).length;
-      o.jumlah_sesi = sesi.filter(function (x) { return x.id_program === p.id_program; }).length;
+      var milik = sesi.filter(function (x) { return x.id_program === p.id_program; });
+      o.jumlah_sesi = milik.length;
+      o.hari_ini = milik.filter(function (x) { return x.tanggal === today; }).map(ringkas);
+      o.belum_selesai = milik.filter(function (x) { return x.tanggal < today && x.status === 'Dibuka'; }).map(ringkas);
       return o;
     });
     withLock_(syncFasilitatorDariJamaah_);
@@ -61,7 +66,7 @@ function deleteProgram(token, id) {
     var s = requireAuth_(token, 'admin');
     return withLock_(function () {
       var hasSesi = readAll_('SESI').some(function (x) { return x.id_program === id; });
-      if (hasSesi) throw new Error('Program sudah punya sesi/absensi. Ubah statusnya menjadi "Selesai" saja.');
+      if (hasSesi) throw new Error('Program sudah punya riwayat absen. Ubah statusnya menjadi "Selesai" saja.');
       var rec = deleteBy_('PROGRAM', 'id_program', id);
       logActivity_(s.username, s.role, 'Hapus program ' + id + ' (' + rec.nama_program + ')');
       return true;
@@ -120,7 +125,7 @@ function saveSesi(token, data) {
 function setSesiStatus(token, id, status) {
   return respond_(function () {
     var s = requireAuth_(token, 'admin');
-    if (STATUS_SESI.indexOf(status) === -1) throw new Error('Status sesi tidak valid.');
+    if (STATUS_SESI.indexOf(status) === -1) throw new Error('Status pertemuan tidak valid.');
     return withLock_(function () {
       var saved = updateBy_('SESI', 'id_sesi', id, { status: status });
       logActivity_(s.username, s.role, (status === 'Dibuka' ? 'Buka' : 'Tutup') + ' sesi ' + id);
@@ -135,7 +140,7 @@ function deleteSesi(token, id) {
     var s = requireAuth_(token, 'admin');
     return withLock_(function () {
       var used = readAll_('ABSENSI').some(function (a) { return a.id_sesi === id; });
-      if (used) throw new Error('Sesi sudah berisi absensi, tidak bisa dihapus. Tutup sesi saja.');
+      if (used) throw new Error('Pertemuan ini sudah berisi absen, jadi tidak bisa dihapus.');
       deleteBy_('SESI', 'id_sesi', id);
       logActivity_(s.username, s.role, 'Hapus sesi ' + id);
       return true;
@@ -153,9 +158,9 @@ function validateSesi_(d) {
   };
   var p = findBy_('PROGRAM', 'id_program', rec.id_program);
   if (!p) throw new Error('Program tidak ditemukan.');
-  if (!rec.tanggal) throw new Error('Tanggal sesi wajib diisi (yyyy-mm-dd).');
+  if (!rec.tanggal) throw new Error('Tanggal wajib diisi (yyyy-mm-dd).');
   if (rec.jam_mulai && !/^([01]\d|2[0-3]):[0-5]\d$/.test(rec.jam_mulai)) throw new Error('Format jam harus HH:MM, mis. 05:30.');
-  if (STATUS_SESI.indexOf(rec.status) === -1) throw new Error('Status sesi tidak valid.');
+  if (STATUS_SESI.indexOf(rec.status) === -1) throw new Error('Status pertemuan tidak valid.');
   return rec;
 }
 
@@ -165,5 +170,5 @@ function assertSesiUnik_(rec, exceptId) {
     return x.id_program === rec.id_program && x.tanggal === rec.tanggal &&
            x.jam_mulai === rec.jam_mulai && x.id_sesi !== exceptId;
   });
-  if (dup) throw new Error('Sudah ada sesi program ini pada tanggal & jam yang sama.');
+  if (dup) throw new Error('Program ini sudah punya pertemuan pada tanggal & jam yang sama.');
 }

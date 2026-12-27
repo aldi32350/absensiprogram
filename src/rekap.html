@@ -4,7 +4,7 @@
     <button data-rt="gambaran" aria-pressed="true"><i data-lucide="layout-grid"></i>Gambaran Besar</button>
     <button data-rt="peringkat"><i data-lucide="trophy"></i>Keaktifan Jamaah</button>
     <button data-rt="pertemuan"><i data-lucide="calendar-days"></i>Per Pertemuan</button>
-    <button data-rt="sesi"><i data-lucide="calendar-check"></i>Per Sesi</button>
+    <button data-rt="sesi"><i data-lucide="calendar-check"></i>Daftar Hadir</button>
     <button data-rt="program"><i data-lucide="calendar-range"></i>Per Program</button>
     <button data-rt="jamaah"><i data-lucide="user"></i>Per Jamaah</button>
     <button data-rt="petugas"><i data-lucide="badge-check"></i>Per Petugas</button>
@@ -12,8 +12,7 @@
 
   <div class="toolbar" id="rkFilter">
     <select class="input" id="khProgram" data-for="gambaran peringkat"><option value="">Semua program</option></select>
-    <label class="rk-date" data-for="gambaran peringkat"><span>Dari</span><input class="input" type="date" id="khDari"></label>
-    <label class="rk-date" data-for="gambaran peringkat"><span>Sampai</span><input class="input" type="date" id="khSampai"></label>
+    <span class="pilihperiode" data-periode="kh" data-for="gambaran peringkat"></span><input type="hidden" id="khDari"><input type="hidden" id="khSampai">
     <select class="input" id="rkProgram" data-for="pertemuan sesi program"></select>
     <select class="input" id="rkSesi" data-for="pertemuan sesi" style="flex:1 1 260px;max-width:360px"></select>
     <div class="input-wrap search" data-for="jamaah">
@@ -21,8 +20,7 @@
       <input class="input" id="rkJamaah" list="rkJamaahList" placeholder="Ketik nama / ID jamaah…" autocomplete="off">
       <datalist id="rkJamaahList"></datalist>
     </div>
-    <label class="rk-date" data-for="program jamaah petugas"><span>Dari</span><input class="input" type="date" id="rkDari"></label>
-    <label class="rk-date" data-for="program jamaah petugas"><span>Sampai</span><input class="input" type="date" id="rkSampai"></label>
+    <span class="pilihperiode" data-periode="rk" data-for="program jamaah petugas"></span><input type="hidden" id="rkDari"><input type="hidden" id="rkSampai">
     <button class="btn primary" id="rkGo"><i data-lucide="refresh-cw"></i> Tampilkan</button>
   </div>
 
@@ -87,9 +85,9 @@
     return App.api('listSesi', pid).then(function (d) {
       S.sesiList = d.rows;
       var cur = $('#rkSesi').value;
-      $('#rkSesi').innerHTML = (S.tab === 'pertemuan' && d.rows.length ? '<option value="">Semua sesi (' + d.rows.length + ')</option>' : '') + (d.rows.length ? d.rows.map(function (s) {
+      $('#rkSesi').innerHTML = (S.tab === 'pertemuan' && d.rows.length ? '<option value="">Semua pertemuan (' + d.rows.length + ')</option>' : '') + (d.rows.length ? d.rows.map(function (s) {
         return '<option value="' + App.esc(s.id_sesi) + '">' + App.esc(App.tgl(s.tanggal, true) + (s.jam_mulai ? ' · ' + s.jam_mulai : '') + ' · ' + s.status + ' · ' + s.hadir + ' hadir') + '</option>';
-      }).join('') : '<option value="">Belum ada sesi</option>');
+      }).join('') : '<option value="">Belum ada pertemuan</option>');
       if (cur && d.rows.some(function (s) { return s.id_sesi === cur; })) $('#rkSesi').value = cur;
     });
   }
@@ -117,6 +115,8 @@
   }
 
   /* ---------------- Render per tab ---------------- */
+  /** Semua waktu = sejak sesi pertama (server menganggap tanggal awal kosong sebagai bulan berjalan). */
+  function rkDari() { return $('#rkDari').value || (S.meta && S.meta.sesiPertama) || ''; }
   function run() {
     S.limit = RK_PAGE;
     var p;
@@ -127,17 +127,17 @@
       p = App.api('rekapPertemuan', $('#rkProgram').value, $('#rkSesi').value).then(renderPertemuan);
     } else if (S.tab === 'sesi') {
       var sid = $('#rkSesi').value;
-      if (!sid) return App.toast('Pilih sesi dulu.', 'warn');
+      if (!sid) return App.toast('Pilih pertemuan dulu.', 'warn');
       p = App.api('rekapSesi', sid).then(renderSesi);
     } else if (S.tab === 'program') {
       if (!$('#rkProgram').value) return App.toast('Pilih program dulu.', 'warn');
-      p = App.api('rekapProgram', $('#rkProgram').value, $('#rkDari').value, $('#rkSampai').value).then(renderProgram);
+      p = App.api('rekapProgram', $('#rkProgram').value, rkDari(), $('#rkSampai').value).then(renderProgram);
     } else if (S.tab === 'jamaah') {
       var jid = jamaahIdFromInput();
       if (!jid) return App.toast('Pilih jamaah dari daftar saran.', 'warn');
-      p = App.api('rekapJamaah', jid, $('#rkDari').value, $('#rkSampai').value).then(renderJamaah);
+      p = App.api('rekapJamaah', jid, rkDari(), $('#rkSampai').value).then(renderJamaah);
     } else {
-      p = App.api('rekapPetugas', $('#rkDari').value, $('#rkSampai').value).then(renderPetugas);
+      p = App.api('rekapPetugas', rkDari(), $('#rkSampai').value).then(renderPetugas);
     }
     App.busy($('#rkGo'), p).catch(function (e) { App.toast(e.message, 'err'); });
   }
@@ -151,10 +151,10 @@
     S.last = d;
     var k = d.kpi, rows = d.rows, prog = d.program.nama_program;
     var satu = d.idSesi && rows.length === 1 ? rows[0] : null;
-    S.title = 'Rekap Pertemuan ' + prog + (satu ? ' ' + satu.tanggal : ' semua sesi');
-    Admin.setSubtitle(prog + ' · ' + (satu ? App.tgl(satu.tanggal, true) + (satu.jam ? ' · ' + satu.jam : '') : rows.length + ' sesi'));
+    S.title = 'Rekap Pertemuan ' + prog + (satu ? ' ' + satu.tanggal : ' semua pertemuan');
+    Admin.setSubtitle(prog + ' · ' + (satu ? App.tgl(satu.tanggal, true) + (satu.jam ? ' · ' + satu.jam : '') : rows.length + ' pertemuan'));
     if (!rows.length) {
-      $('#rkOut').innerHTML = '<div class="card empty">Program ini belum punya sesi.</div>';
+      $('#rkOut').innerHTML = '<div class="card empty">Program ini belum punya pertemuan.</div>';
       S.tables = []; return;
     }
     var tutup = rows.filter(function (r) { return !r.berlangsung; });
@@ -167,15 +167,15 @@
     // Ringkasan dalam kalimat sehari-hari
     var p = [];
     if (tutup.length) {
-      p.push('Dari <b>' + tutup.length + ' sesi yang sudah ditutup</b>, rata-rata <b>' + k.rataHadir + ' jamaah</b> hadir setiap sesi ' +
+      p.push('Dari <b>' + tutup.length + ' pertemuan yang sudah selesai</b>, rata-rata <b>' + k.rataHadir + ' jamaah</b> hadir setiap pertemuan ' +
         '(± ' + Math.round(k.rataIbu || 0) + ' ibu-ibu, ' + Math.round(k.rataBapak || 0) + ' bapak-bapak, ' + Math.round(k.rataRemaja || 0) + ' remaja, dan ' + Math.round(k.rataAnak || 0) + ' anak-anak).');
       if (tutup.length > 1) {
         var akhir = tutup[tutup.length - 1], sblm = tutup[tutup.length - 2], selisih = akhir.total - sblm.total;
         p.push('Paling ramai <b>' + namaSesi(maxR) + '</b> (' + maxR.total + ' orang), paling sepi <b>' + namaSesi(minR) + '</b> (' + minR.total + ' orang). ' +
-          'Sesi terakhir ' + (selisih > 0 ? '<b class="up">naik ' + selisih + ' orang</b>' : selisih < 0 ? '<b class="down">turun ' + (-selisih) + ' orang</b>' : '<b>sama</b>') +
-          ' dibanding sesi sebelumnya.');
+          'Pertemuan terakhir ' + (selisih > 0 ? '<b class="up">naik ' + selisih + ' orang</b>' : selisih < 0 ? '<b class="down">turun ' + (-selisih) + ' orang</b>' : '<b>sama</b>') +
+          ' dibanding pertemuan sebelumnya.');
       }
-      p.push('<b>' + k.pctBarcode + '%</b> kehadiran tercatat dengan kartu barcode. <b>' + k.tidak + ' jamaah</b> belum pernah hadir di sesi-sesi ini.');
+      p.push('<b>' + k.pctBarcode + '%</b> kehadiran tercatat dengan kartu barcode. <b>' + k.tidak + ' jamaah</b> belum pernah hadir di pertemuan ini.');
     }
     jalan.forEach(function (r) {
       p.push('<span class="pt-live">Sedang berlangsung</span> <b>' + namaSesi(r) + '</b>' + (r.jam ? ' (mulai ' + App.esc(r.jam) + ')' : '') +
@@ -202,7 +202,7 @@
     rows.forEach(function (r) { sum.tanpa0 += r.tanpaKategori; });
     tutup.forEach(function (r) { sum.total += r.total; sum.ibu += (r.ibu || 0); sum.bapak += (r.bapak || 0); sum.remaja += (r.remaja || 0); sum.anak += r.anak; sum.dewasa += r.dewasa; sum.barcode += r.barcode; sum.tanpa += r.tanpaBarcode; sum.kel += r.kelompok; });
     function rata(x) { return tutup.length ? Math.round(x / tutup.length * 10) / 10 : 0; }
-    var foot = tutup.length > 1 ? '<tr class="pt-foot"><td>Rata-rata sesi ditutup</td><td><b>' + rata(sum.total) + '</b></td><td class="num">' + rata(sum.ibu) + '</td><td class="num">' + rata(sum.bapak) + '</td><td class="num">' + rata(sum.remaja) + '</td><td class="num">' + rata(sum.anak) + '</td>' +
+    var foot = tutup.length > 1 ? '<tr class="pt-foot"><td>Rata-rata yang sudah selesai</td><td><b>' + rata(sum.total) + '</b></td><td class="num">' + rata(sum.ibu) + '</td><td class="num">' + rata(sum.bapak) + '</td><td class="num">' + rata(sum.remaja) + '</td><td class="num">' + rata(sum.anak) + '</td>' +
       '<td class="pt-komp"></td><td class="num">' + rata(sum.barcode) + '</td><td class="num">' + rata(sum.tanpa) + '</td><td class="num">' + rata(sum.kel) + '</td></tr>' : '';
 
     $('#rkOut').innerHTML = insight +
@@ -212,23 +212,23 @@
         kpiTile('Jamaah aktif', k.aktif, '≥ ' + k.batas + '× pertemuan (' + k.aktifPct + '%)', 'ok') +
         kpiTile('Jamaah sedang', k.sedang, '1–' + (k.batas - 1) + '× pertemuan (' + k.sedangPct + '%)', 'mid') +
         kpiTile('Tidak aktif', k.tidak, '0× hadir (' + k.tidakPct + '%)', 'bad') +
-        kpiTile('Rata-rata hadir', k.rataHadir, 'per sesi', '') +
+        kpiTile('Rata-rata hadir', k.rataHadir, 'per pertemuan', '') +
       '</div>' +
-      '<div class="pt-sec">Sesi</div>' +
+      '<div class="pt-sec">Pertemuan</div>' +
       '<div class="pt-kpis k4">' +
-        kpiTile('Jumlah sesi', rows.length, k.ditutup + ' ditutup' + (k.berlangsung ? ' · ' + k.berlangsung + ' berlangsung' : ''), '') +
-        kpiTile('Rata-rata hadir / sesi', k.rataHadir, Math.round(k.rataIbu || 0) + ' ibu · ' + Math.round(k.rataBapak || 0) + ' bpk · ' + Math.round(k.rataRemaja || 0) + ' rmj · ' + Math.round(k.rataAnak || 0) + ' anak', '') +
+        kpiTile('Jumlah pertemuan', rows.length, k.ditutup + ' selesai' + (k.berlangsung ? ' · ' + k.berlangsung + ' berlangsung' : ''), '') +
+        kpiTile('Rata-rata hadir / pertemuan', k.rataHadir, Math.round(k.rataIbu || 0) + ' ibu · ' + Math.round(k.rataBapak || 0) + ' bpk · ' + Math.round(k.rataRemaja || 0) + ' rmj · ' + Math.round(k.rataAnak || 0) + ' anak', '') +
         kpiTile('Rata-rata pakai barcode', k.rataBarcode, 'dari ' + k.rataHadir + ' jamaah hadir (' + k.pctBarcode + '%)', '') +
-        kpiTile('Rata-rata kelompok hadir', k.rataKelompok, 'kelompok / kelas per sesi', '') +
+        kpiTile('Rata-rata kelompok hadir', k.rataKelompok, 'kelompok / kelas per pertemuan', '') +
       '</div>' +
-      '<div class="card panel"><div class="panel-head"><h2>Kehadiran per sesi</h2><span class="dim">klik baris untuk melihat siapa saja yang hadir</span></div>' +
+      '<div class="card panel"><div class="panel-head"><h2>Kehadiran per pertemuan</h2><span class="dim">klik baris untuk melihat siapa saja yang hadir</span></div>' +
         '<div class="table-wrap" style="box-shadow:none;border-radius:12px"><table class="table pt-table"><thead><tr>' +
-          '<th>Sesi</th><th>Total hadir</th><th class="num">Ibu-ibu</th><th class="num">Bapak-bapak</th><th class="num">Remaja</th><th class="num">Anak-anak</th>' +
+          '<th>Pertemuan</th><th>Total hadir</th><th class="num">Ibu-ibu</th><th class="num">Bapak-bapak</th><th class="num">Remaja</th><th class="num">Anak-anak</th>' +
           '<th class="pt-komp">Komposisi</th><th class="num">Pakai barcode</th><th class="num">Tanpa barcode</th><th class="num">Kelompok hadir</th>' +
         '</tr></thead><tbody>' + body + foot + '</tbody></table></div>' +
         '<p class="dim pt-legend"><span class="pt-dot a"></span> Anak-anak <span class="pt-dot r"></span> Remaja <span class="pt-dot w"></span> Ibu-ibu &amp; Bapak-bapak · dari Kriteria jamaah (fallback kelas/usia bila kosong)' +
           (sum.tanpa0 ? ' · ' + sum.tanpa0 + ' kehadiran dari jamaah tanpa kelas &amp; tanggal lahir belum masuk kategori' : '') +
-          (jalan.length ? ' · rata-rata dihitung dari sesi yang sudah ditutup' : '') + '</p>' +
+          (jalan.length ? ' · rata-rata dihitung dari yang sudah selesai' : '') + '</p>' +
       '</div>';
 
     S.tables = [
@@ -274,7 +274,7 @@
         stat('Izin / Sakit / Alpa', r.Izin + ' / ' + r.Sakit + ' / ' + r.Alpa, r.Alpa ? 'bad' : '', 'x') +
       '</div>' +
       table('Daftar jamaah tercatat', th([['Nama'], ['Desa'], ['Status'], ['Jam hadir'], ['Selesai'], ['Metode'], ['Petugas'], ['Keterangan'], ['Aksi', 'right']]),
-        body || '<tr><td colspan="9" class="empty">Belum ada yang tercatat di sesi ini.</td></tr>', d.rows.length + ' orang', moreFooterHtml(d.rows.length, Math.min(d.rows.length, S.limit)));
+        body || '<tr><td colspan="9" class="empty">Belum ada yang tercatat di pertemuan ini.</td></tr>', d.rows.length + ' orang', moreFooterHtml(d.rows.length, Math.min(d.rows.length, S.limit)));
     S.tables = [{
       name: 'Sesi ' + s.tanggal,
       headers: ['ID Jamaah', 'Nama', 'Desa', 'Peserta', 'Status', 'Waktu Hadir', 'Waktu Selesai', 'Hadiah', 'Metode', 'Petugas', 'Keterangan'],
@@ -300,15 +300,15 @@
     }).join('');
     $('#rkOut').innerHTML =
       '<div class="stats">' +
-        stat('Jumlah sesi', r.sesi, 'hero', 'calendar-days') +
+        stat('Jumlah pertemuan', r.sesi, 'hero', 'calendar-days') +
         stat('Rata-rata kehadiran', r.rata + '%', '', 'percent') +
-        stat('Rata-rata hadir / sesi', r.rataHadir + '<small> org</small>', 'gold', 'users') +
+        stat('Rata-rata hadir / pertemuan', r.rataHadir + '<small> org</small>', 'gold', 'users') +
         stat('Peserta program', r.peserta, '', 'user-check') +
       '</div>' +
-      table('Kehadiran per sesi', th([['Tanggal'], ['Hadir'], ['Selesai'], ['Izin'], ['Sakit'], ['Alpa'], ['% Hadir'], ['Status']]),
-        sesiBody || '<tr><td colspan="8" class="empty">Tidak ada sesi pada periode ini.</td></tr>') +
+      table('Kehadiran per pertemuan', th([['Tanggal'], ['Hadir'], ['Selesai'], ['Izin'], ['Sakit'], ['Alpa'], ['% Hadir'], ['Status']]),
+        sesiBody || '<tr><td colspan="8" class="empty">Tidak ada pertemuan pada periode ini.</td></tr>') +
       table('Persentase kehadiran per jamaah', th([['Nama'], ['Desa'], ['Hadir'], ['Izin'], ['Sakit'], ['Alpa'], ['% Hadir']]),
-        jBody || '<tr><td colspan="7" class="empty">Tidak ada data.</td></tr>', 'dihitung dari sesi setelah tanggal daftar', moreFooterHtml(d.jamaah.length, Math.min(d.jamaah.length, S.limit)));
+        jBody || '<tr><td colspan="7" class="empty">Tidak ada data.</td></tr>', 'dihitung dari pertemuan setelah tanggal daftar', moreFooterHtml(d.jamaah.length, Math.min(d.jamaah.length, S.limit)));
     S.tables = [
       { name: 'Per Sesi', headers: ['Tanggal', 'Jam', 'Peserta', 'Hadir', 'Selesai (hadiah)', 'Izin', 'Sakit', 'Alpa', '% Hadir', 'Status'],
         rows: d.sesi.map(function (s) { return [s.tanggal, s.jam_mulai, s.peserta, s.Hadir, s.Selesai || 0, s.Izin, s.Sakit, s.Alpa, s.pct, s.status]; }) },
@@ -339,7 +339,7 @@
     $('#rkOut').innerHTML =
       '<div class="stats">' +
         stat('Kehadiran total', (tot.s ? Math.round(tot.h / tot.s * 1000) / 10 : 0) + '%', 'hero', 'percent') +
-        stat('Hadir', tot.h + '<small>/' + tot.s + ' sesi</small>', '', 'check') +
+        stat('Hadir', tot.h + '<small>/' + tot.s + ' pertemuan</small>', '', 'check') +
         stat('Desa', App.esc(j.kelompok || '–'), 'gold', 'users') +
         stat('Status', App.esc(j.status), j.status === 'Aktif' ? '' : 'bad', 'user') +
       '</div>' +
@@ -375,7 +375,7 @@
         stat('Scanner', scanner, 'gold', 'scan-line') +
         stat('Input manual', manual, '', 'keyboard') +
       '</div>' +
-      table('Jumlah scan per petugas', th([['Petugas'], ['Total'], ['Kamera'], ['Scanner'], ['Manual'], ['Alpa otomatis'], ['Sesi'], ['Terakhir aktif']]),
+      table('Jumlah scan per petugas', th([['Petugas'], ['Total'], ['Kamera'], ['Scanner'], ['Manual'], ['Alpa otomatis'], ['Pertemuan'], ['Terakhir aktif']]),
         body || '<tr><td colspan="8" class="empty">Tidak ada data.</td></tr>');
     S.tables = [{ name: 'Per Petugas', headers: ['ID', 'Nama', 'Username', 'Total', 'Scan Kamera', 'Scanner', 'Manual', 'Alpa Otomatis', 'Jumlah Sesi', 'Terakhir Aktif'],
       rows: d.rows.map(function (x) { return [x.id, x.nama, x.username, x.total, x.kamera, x.scanner, x.manual, x.otomatis, x.sesi, x.terakhir]; }) }];
@@ -404,7 +404,7 @@
   }
   function hapus(idAbs) {
     var x = findRow(idAbs);
-    App.confirm('Hapus data absensi?', (x.nama || '') + ' (' + x.status + ') akan dihapus dari sesi ini. Tindakan dicatat di LOG.', 'Hapus', true)
+    App.confirm('Hapus data absensi?', (x.nama || '') + ' (' + x.status + ') akan dihapus dari pertemuan ini. Tindakan dicatat di LOG.', 'Hapus', true)
       .then(function (ok) {
         if (!ok) return;
         App.loading(true);
@@ -513,9 +513,10 @@
       if (S.tab === 'petugas' || S.tab === 'pertemuan') run();
     });
   });
-  ['#khProgram', '#khDari', '#khSampai'].forEach(function (id) { $(id).addEventListener('change', function () { if (Kehadiran.siap()) renderKh(); }); });
+  ['#khProgram', '#khSampai'].forEach(function (id) { $(id).addEventListener('change', function () { if (Kehadiran.siap()) renderKh(); }); });
   $('#rkProgram').addEventListener('change', function () { loadSesiOptions().then(function () { if (S.tab === 'sesi' || S.tab === 'pertemuan') run(); }); });
   $('#rkSesi').addEventListener('change', run);
+  $('#rkSampai').addEventListener('change', function () { if (S.tab === 'petugas' || (S.tab === 'program' && $('#rkProgram').value) || (S.tab === 'jamaah' && jamaahIdFromInput())) run(); });
   $('#rkGo').addEventListener('click', run);
   $('#rkJamaah').addEventListener('change', function () { if (jamaahIdFromInput()) run(); });
 

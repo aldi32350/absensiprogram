@@ -74,7 +74,7 @@
     </div>
     <div class="att-list" id="attList"></div>
     <div class="close-bar">
-      <button class="btn danger block lg" id="btnTutup"><i data-lucide="lock"></i> Tutup Sesi &amp; Tandai Sisanya Alpa</button>
+      <button class="btn danger block lg" id="btnTutup"><i data-lucide="lock"></i> Selesaikan &amp; Tandai Sisanya Alpa</button>
     </div>
   </section>
 
@@ -213,10 +213,10 @@
     $('#homeList').innerHTML = h.programs.length ? h.programs.map(function (p) {
       var open = p.sesi.filter(function (x) { return x.status === 'Dibuka'; }).pop();
       var closed = !open && p.sesi.length;
-      var sub = open ? 'Sesi dibuka ' + App.esc(open.jam_mulai || '') + ' · ' + open.hadir + ' / ' + p.peserta + ' hadir'
-              : closed ? 'Sesi hari ini sudah ditutup' : 'Belum ada sesi hari ini · ' + p.peserta + ' peserta';
+      var sub = open ? 'Dimulai ' + App.esc(open.jam_mulai || '') + ' · ' + open.hadir + ' / ' + p.peserta + ' hadir'
+              : closed ? 'Absen hari ini sudah selesai' : 'Belum dimulai hari ini · ' + p.peserta + ' peserta';
       var btn = open ? '<button class="btn success xl block" data-open="' + App.esc(open.id_sesi) + '"><i data-lucide="scan-barcode"></i> Mulai Scan</button>'
-              : closed ? '' : '<button class="btn gold xl block" data-buka="' + App.esc(p.id_program) + '"><i data-lucide="calendar-plus"></i> Buka Sesi Hari Ini</button>';
+              : closed ? '' : '<button class="btn gold xl block" data-buka="' + App.esc(p.id_program) + '"><i data-lucide="calendar-plus"></i> Mulai Absen Hari Ini</button>';
       return '<div class="glass card prog-tile">' +
         '<div class="pt-top"><div class="pt-ic"><i data-lucide="calendar-check"></i></div>' +
         '<div class="grow"><div class="pt-name">' + App.esc(p.nama_program) + '</div><div class="pt-sub">' + sub + '</div></div></div>' +
@@ -229,10 +229,10 @@
     var o = e.target.closest('[data-open]'), b = e.target.closest('[data-buka]');
     if (o) openSesi(o.dataset.open);
     if (b) {
-      App.confirm('Buka sesi hari ini?', 'Sesi baru untuk tanggal ' + App.tgl(App.today(), true) + ' akan dibuka.').then(function (yes) {
+      App.confirm('Mulai absen hari ini?', App.tgl(App.today(), true) + '. Setelah dimulai, kartu jamaah bisa langsung di-scan.').then(function (yes) {
         if (!yes) return;
         App.busy(b, App.api('bukaSesiHariIni', b.dataset.buka)).then(function (sesi) {
-          App.toast('Sesi hari ini dibuka', 'ok');
+          App.toast('Absen dimulai', 'ok');
           openSesi(sesi.id_sesi);
         }).catch(function (err) { App.toast(err.message, 'err', 5000); });
       });
@@ -298,7 +298,7 @@
       if (!e.network) { App.toast(e.message, 'err', 5000); return false; }
       S.online = false;
       var c = App.store.get(K_SESI + id, null);
-      if (!c) { App.toast('Offline dan data sesi belum tersimpan di HP ini.', 'err', 5000); return false; }
+      if (!c) { App.toast('Offline dan data absen belum tersimpan di HP ini.', 'err', 5000); return false; }
       applySesiData({ sesi: c.sesi, program: c.program, jamaah: c.jamaah, peserta: c.peserta, thumbs: c.thumbs, formMeta: c.formMeta });
       S.records = c.records || {};
       App.toast('Mode offline: data akan dikirim saat online.', 'warn', 4000);
@@ -794,7 +794,7 @@
       var st = e.target.closest('[data-st]');
       if (st) {
         var id = body.dataset.id, nm = S.jamaah[id].nama, status = st.dataset.st;
-        App.confirm('Catat ' + status.toUpperCase() + '?', nm + ' akan dicatat ' + status + ' di sesi ini.', '', status === 'Alpa').then(function (yes) {
+        App.confirm('Catat ' + status.toUpperCase() + '?', nm + ' akan dicatat ' + status + ' di pertemuan ini.', '', status === 'Alpa').then(function (yes) {
           if (!yes) return;                       // Tidak → tetap di layar pilih status
           close();
           record(id, status, 'Manual');
@@ -816,7 +816,7 @@
    * ========================================================= */
   function openDaftar(prefillNama, prefillNoUrut) {
     if (!S.sesi || S.sesi.status !== 'Dibuka' || S.sesi.tanggal !== App.today()) {
-      App.toast('Pendaftaran jamaah hanya bisa saat bertugas (sesi hari ini sedang dibuka).', 'warn', 4000); return;
+      App.toast('Pendaftaran jamaah hanya bisa saat bertugas (absen hari ini sedang berjalan).', 'warn', 4000); return;
     }
     if (!S.online || !navigator.onLine) { App.toast('Pendaftaran jamaah baru butuh koneksi internet.', 'warn', 4000); return; }
     var meta = S.formMeta || { fasilitator: [], desa: [], pekerjaan: [], defaults: {} };
@@ -1025,7 +1025,7 @@
               '<h2>Jamaah berhasil didaftarkan</h2>' +
               '<div class="df-done-id">' + App.avatar((S.thumbs || {})[j[0]], j[1], 64) +
                 '<div><span>No Jamaah</span><b>' + esc(j[0]) + '</b><small>' + esc(j[1]) + (res.hadir ? ' · tercatat HADIR' : '') + '</small></div></div>' +
-              '<p>Kartu QR jamaah dapat dicetak admin di menu Kartu Jamaah.</p>' +
+              '<p>Kartu QR jamaah dapat dicetak admin di menu Pengaturan, tab Kartu Jamaah.</p>' +
               '<div class="df-done-act"><button type="button" class="df-submit" data-gdone><i data-lucide="scan-barcode"></i> Kembali ke Scan</button>' +
               '<button type="button" class="df-btn" data-gagain><i data-lucide="user-plus"></i> Daftarkan lagi</button></div>' +
             '</section></div>';
@@ -1085,7 +1085,7 @@
   $('#btnTutup').addEventListener('click', function () {
     var c = counts();
     var belum = Object.keys(S.peserta).filter(function (id) { return !S.records[id]; }).length;
-    App.confirm('Tutup sesi?', 'Hadir ' + c.hadir + ' dari ' + c.total + ' peserta. ' + belum + ' peserta yang belum tercatat akan ditandai ALPA. Setelah ditutup, sesi tidak bisa di-scan lagi.', 'Tutup Sesi', true)
+    App.confirm('Selesaikan absen?', 'Hadir ' + c.hadir + ' dari ' + c.total + ' peserta. ' + belum + ' peserta yang belum tercatat akan ditandai ALPA. Setelah selesai, tidak bisa scan lagi.', 'Selesaikan', true)
       .then(function (ok) {
         if (!ok) return;
         App.loading(true);
@@ -1094,7 +1094,7 @@
           if (left) throw new Error('Masih ada ' + left + ' data belum terkirim. Pastikan internet tersambung lalu coba lagi.');
           return App.api('tutupSesi', S.sesiId);
         }).then(function (res) {
-          App.toast('Sesi ditutup. ' + res.alpa + ' peserta ditandai Alpa.', 'ok', 4000);
+          App.toast('Absen selesai. ' + res.alpa + ' peserta ditandai Alpa.', 'ok', 4000);
           App.store.del(K_SESI + S.sesiId);
           leaveSesi();
         }).catch(function (e2) { App.toast(e2.message, 'err', 5000); })
@@ -1180,7 +1180,7 @@
         mergeServerRecords(d.records);
         saveSesiCache(); updateCounter(); updateSync();
         if (S.screen === 'list') renderList();
-        if (d.status !== 'Dibuka') { App.toast('Sesi ini sudah ditutup.', 'warn', 4000); leaveSesi(); }
+        if (d.status !== 'Dibuka') { App.toast('Absen ini sudah diselesaikan.', 'warn', 4000); leaveSesi(); }
       }).catch(function (e) { if (e.network) { S.online = false; updateSync(); } });
     }, 15000);
   }

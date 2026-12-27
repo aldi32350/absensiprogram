@@ -1,0 +1,153 @@
+<!-- periode.html — pemilih periode (pilihan cepat + kalender, tanpa jam), bentuknya sama dengan Program MMB, PnC, dan Finance.
+     Pakai: <span class="pilihperiode" data-periode="df"></span> + <input type="hidden" id="dfDari"> + <input type="hidden" id="dfSampai">.
+     Nilai kosong di keduanya = semua waktu. Memilih periode mengirim satu event "change" dari input Sampai. -->
+<style>
+.pilihperiode { position: relative; display: inline-flex; align-items: stretch; gap: 4px; }
+.pilihperiode button { display: inline-flex; align-items: center; justify-content: center; min-height: 40px; padding: 8px 14px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--fg); font: 550 15px/1.5 var(--font); cursor: pointer; }
+.pilihperiode button:hover:not(:disabled) { border-color: var(--utama); } .pilihperiode button:disabled { opacity: .4; cursor: default; }
+.pilihperiode .ikon { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.pilihperiode .control { gap: 10px; min-width: 210px; min-height: 44px; padding: 4px 12px; justify-content: flex-start; text-align: left; } .pilihperiode .control[aria-expanded=true] { border-color: var(--utama); box-shadow: 0 0 0 3px #046b541f; }
+.pilihperiode .control > .ikon { width: 18px; height: 18px; color: var(--muted); } .pilihperiode .control[aria-expanded=true] > .ikon:last-child { transform: rotate(180deg); } .pilihperiode .control span { flex: 1; line-height: 1.25; }
+.pilihperiode small { display: block; font-size: 11.5px; font-weight: 400; color: var(--muted); } .pilihperiode .control b { display: block; font-size: 14px; font-weight: 650; white-space: nowrap; }
+.pilihperiode .geser { width: 38px; padding: 0; }
+.pilihperiode .pop { position: absolute; z-index: 45; top: calc(100% + 6px); left: 0; display: flex; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); box-shadow: var(--shadow), 0 2px 6px #0f172a14; }
+.pilihperiode .presets { display: grid; align-content: start; gap: 2px; min-width: 164px; padding: 12px; border-right: 1px solid var(--line); }
+.pilihperiode :is(.presets button, .nav, .days button, .judulbulan) { min-height: 0; border: 0; background: none; font-weight: 400; }
+.pilihperiode .presets button { justify-content: flex-start; padding: 8px 12px; font-size: 14px; } .pilihperiode :is(.presets button, .nav):hover:not(:disabled) { background: var(--surface-2); } .pilihperiode .presets [aria-pressed=true] { background: var(--brand-soft); color: var(--hijau-teks); font-weight: 650; }
+.pilihperiode .calendar { position: relative; padding: 14px 16px; } .pilihperiode .cal-nav { position: absolute; left: 16px; right: 16px; top: 14px; display: flex; justify-content: space-between; pointer-events: none; } .pilihperiode .nav { pointer-events: auto; padding: 5px; color: var(--muted); }
+.pilihperiode .months { display: flex; gap: 28px; } .pilihperiode .judulbulan { display: block; margin: 0 auto 8px; padding: 3px 12px; font-size: 14px; line-height: 24px; font-weight: 650; } .pilihperiode .judulbulan:hover:not(:disabled) { background: var(--brand-soft); color: var(--hijau-teks); }
+.pilihperiode .days { display: grid; grid-template-columns: repeat(7, 36px); row-gap: 2px; font-size: 14px; } .pilihperiode .days i { font-style: normal; font-size: 11px; line-height: 26px; color: var(--muted); text-align: center; } .pilihperiode .days button { height: 36px; padding: 0; font-size: 14px; font-variant-numeric: tabular-nums; }
+.pilihperiode .days button:hover:not(:disabled) { background: color-mix(in srgb, var(--brand) 16%, var(--surface)); } .pilihperiode .days .today { font-weight: 700; color: var(--hijau-teks); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--brand) 40%, var(--surface)); }
+.pilihperiode .days :is(.in, .maybe) { background: var(--brand-soft); border-radius: 0; } .pilihperiode .days .first { border-radius: 8px 0 0 8px; } .pilihperiode .days .last { border-radius: 0 8px 8px 0; } .pilihperiode .days .first.last { border-radius: 8px; } .pilihperiode .days .edge, .pilihperiode .days .edge:hover:not(:disabled) { background: var(--utama); color: #fff; font-weight: 650; }
+.pilihperiode .cal-foot { display: flex; align-items: center; gap: 8px; margin: 12px -16px -14px; padding: 12px 16px; border-top: 1px solid var(--line); } .pilihperiode .cal-foot span { flex: 1; } .pilihperiode .cal-foot b { font-size: 13px; } .pilihperiode [data-pakai] { background: var(--utama); border-color: var(--utama); color: #fff; }
+@media (max-width: 1200px) { .pilihperiode .month:first-child { display: none; } .pilihperiode .months { justify-content: center; } }
+@media (max-width: 860px) {
+  .toolbar .pilihperiode { flex: 1 1 100%; } .pilihperiode .control { flex: 1; min-width: 0; }
+  .adapop::after { content: ""; position: fixed; inset: 0; z-index: 140; background: #0f172a66; }
+  .pilihperiode .pop { position: fixed; z-index: 141; inset: auto 0 0 0; display: block; max-height: 88vh; overflow: auto; border-radius: 16px 16px 0 0; padding-bottom: env(safe-area-inset-bottom, 0px); }
+  .pilihperiode .presets { display: flex; overflow-x: auto; border-right: 0; border-bottom: 1px solid var(--line); } .pilihperiode .presets button { flex: none; min-height: 40px; white-space: nowrap; }
+  .pilihperiode .days { grid-template-columns: repeat(7, minmax(36px, 42px)); } .pilihperiode .days button { height: 42px; }
+}
+</style>
+<script>
+(function () {
+  var DAFTAR = [['hari', 'Hari ini'], ['kemarin', 'Kemarin'], ['minggu', 'Minggu ini'], ['7hari', '7 hari terakhir'], ['30hari', '30 hari terakhir'], ['bulan', 'Bulan ini'], ['bulan_lalu', 'Bulan lalu'], ['3bulan', '3 bulan terakhir'], ['tahun', 'Tahun ini'], ['semua', 'Semua waktu']];
+  var BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+  var NILAI = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
+  function geserHari(d, n) { return new Date(Date.parse(d) + n * 864e5).toISOString().slice(0, 10); }
+  function geserBulan(m, n) { var i = +m.slice(0, 4) * 12 + (+m.slice(5, 7) - 1) + n; return Math.floor(i / 12) + '-' + App.pad(i % 12 + 1); }
+  function akhirBulan(m) { return geserHari(geserBulan(m, 1) + '-01', -1); }
+  function namaBulan(m) { return BULAN[+m.slice(5, 7) - 1] + ' ' + m.slice(0, 4); }
+  function gbr(d) { return '<svg class="ikon" viewBox="0 0 24 24" aria-hidden="true"><path d="' + d + '"/></svg>'; }
+
+  /** Rentang tanggal untuk satu pilihan cepat, dihitung dari hari ini. */
+  App.rentangPeriode = function (k) {
+    var t = App.today(), m = t.slice(0, 7), y = t.slice(0, 4), lalu = geserBulan(m, -1);
+    var r = { hari: [t, t], kemarin: [geserHari(t, -1), geserHari(t, -1)], minggu: [geserHari(t, -((new Date(t).getUTCDay() + 6) % 7)), t], '7hari': [geserHari(t, -6), t],
+      '30hari': [geserHari(t, -29), t], bulan: [m + '-01', t], bulan_lalu: [lalu + '-01', akhirBulan(lalu)], '3bulan': [geserHari(t, -89), t], tahun: [y + '-01-01', t], semua: ['', ''] }[k];
+    return r ? { dari: r[0], sampai: r[1] } : null;
+  };
+  function cocok(k, dari, sampai) { var r = App.rentangPeriode(k); return !!r && r.dari === dari && r.sampai === sampai; }
+
+  function pasang(box) {
+    var iDari = App.$('#' + box.dataset.periode + 'Dari'), iSampai = App.$('#' + box.dataset.periode + 'Sampai'), pop = null, cal;
+    function dari() { return NILAI.get.call(iDari); } function sampai() { return NILAI.get.call(iSampai); }
+    function kunci() {
+      if (cocok(box.dataset.kunci, dari(), sampai())) return box.dataset.kunci;
+      return (['semua', 'bulan', 'bulan_lalu', 'tahun', 'hari', 'kemarin', '7hari', '30hari', '3bulan', 'minggu'].filter(function (k) { return cocok(k, dari(), sampai()); })[0]) || '';
+    }
+    function label() {
+      var k = kunci(), a = dari(), b = sampai();
+      if (k) return DAFTAR.filter(function (x) { return x[0] === k; })[0][1];
+      if (!a) return 'Sampai ' + App.tgl(b);
+      if (!b) return 'Sejak ' + App.tgl(a);
+      if (a.slice(8) === '01' && b === akhirBulan(a.slice(0, 7))) return namaBulan(a);
+      return a === b ? App.tgl(a) : App.tgl(a) + ' – ' + App.tgl(b);
+    }
+    function pusat() { return sampai() || App.today(); }
+    function gambarTombol() {
+      function geser(n, d, l) { var m = geserBulan(pusat().slice(0, 7), n); return '<button type="button" class="geser" data-langkah="' + n + '" aria-label="' + l + '" title="' + namaBulan(m) + '"' + (m > App.today().slice(0, 7) ? ' disabled' : '') + '>' + gbr(d) + '</button>'; }
+      if (pop) tutup();
+      box.innerHTML = geser(-1, 'm14.5 6-6 6 6 6', 'Bulan sebelumnya') + '<button type="button" class="control" aria-haspopup="dialog" aria-expanded="false">' + gbr('M4 6h16v14H4zM4 10h16M8 3v4M16 3v4') +
+        '<span><small>Periode</small><b>' + label() + '</b></span>' + gbr('m6 9 6 6 6-6') + '</button>' + geser(1, 'm9.5 6 6 6-6 6', 'Bulan berikutnya');
+    }
+    function pakai(a, b, k, fokus) {
+      tutup();
+      box.dataset.kunci = k || '';
+      NILAI.set.call(iDari, a); NILAI.set.call(iSampai, b);
+      gambarTombol();
+      iSampai.dispatchEvent(new Event('change', { bubbles: true }));
+      var f = box.querySelector(fokus || '.control'); if (f) f.focus({ preventScroll: true });
+    }
+    function satuBulan(m) { var a = akhirBulan(m), t = App.today(); return [m + '-01', a < t ? a : t]; }
+    function teks() { return !cal.dari ? 'Pilih tanggal awal' : !cal.sampai ? App.tgl(cal.dari) + ' – pilih tanggal akhir' : cal.dari === cal.sampai ? App.tgl(cal.dari) : App.tgl(cal.dari) + ' – ' + App.tgl(cal.sampai); }
+    function lembar(m) {
+      var kini = App.today(), kosong = (new Date(m + '-01').getUTCDay() + 6) % 7, akhir = cal.sampai || cal.dari, html = '', n = +akhirBulan(m).slice(8);
+      for (var i = 1; i <= n; i++) {
+        var d = m + '-' + App.pad(i), ujung = !!cal.dari && (d === cal.dari || d === akhir);
+        html += '<button type="button" data-hari="' + d + '" class="' + [ujung && 'edge', cal.dari && d >= cal.dari && d <= akhir && 'in', d === cal.dari && 'first', d === akhir && 'last', d === kini && 'today'].filter(Boolean).join(' ') + '"' +
+          (d > kini ? ' disabled' : '') + ' aria-pressed="' + ujung + '" aria-label="' + i + ' ' + namaBulan(m) + '">' + i + '</button>';
+      }
+      return '<div class="month"><button type="button" class="judulbulan" data-bulan="' + m + '" title="Pilih satu bulan penuh"' + (m > kini.slice(0, 7) ? ' disabled' : '') + '>' + namaBulan(m) + '</button><div class="days">' +
+        ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'].map(function (x) { return '<i>' + x + '</i>'; }).join('') + new Array(kosong + 1).join('<span></span>') + html + '</div></div>';
+    }
+    function gambar(fokus) {
+      var k = kunci(), kiniB = App.today().slice(0, 7);
+      function nav(n, d, l) { return '<button type="button" class="nav" data-geser="' + n + '" aria-label="' + l + '"' + (n > 0 && geserBulan(cal.bulan, n) > kiniB ? ' disabled' : '') + '>' + gbr(d) + '</button>'; }
+      pop.innerHTML = '<div class="presets">' + DAFTAR.map(function (x) { return '<button type="button" data-kunci="' + x[0] + '" aria-pressed="' + (x[0] === k) + '">' + x[1] + '</button>'; }).join('') + '</div>' +
+        '<div class="calendar"><div class="cal-nav"><span>' + nav(-12, 'm18 6-6 6 6 6M11 6l-6 6 6 6', 'Tahun sebelumnya') + nav(-1, 'm14.5 6-6 6 6 6', 'Bulan sebelumnya') + '</span><span>' + nav(1, 'm9.5 6 6 6-6 6', 'Bulan berikutnya') + nav(12, 'm6 6 6 6-6 6M13 6l6 6-6 6', 'Tahun berikutnya') + '</span></div>' +
+        '<div class="months">' + lembar(geserBulan(cal.bulan, -1)) + lembar(cal.bulan) + '</div>' +
+        '<div class="cal-foot"><span><small>Rentang dipilih</small><b>' + teks() + '</b></span><button type="button" data-batal>Batal</button><button type="button" data-pakai' + (cal.dari ? '' : ' disabled') + '>Terapkan</button></div></div>';
+      if (fokus) { var f = pop.querySelector('[data-hari="' + fokus + '"]'); if (f) f.focus({ preventScroll: true }); }
+    }
+    function diluar(e) { if (!box.contains(e.target)) tutup(); }
+    function tutup(fokus) {
+      if (!pop) return;
+      pop.remove(); pop = null;
+      document.body.classList.remove('adapop');
+      document.removeEventListener('pointerdown', diluar);
+      var c = box.querySelector('.control');
+      if (c) { c.setAttribute('aria-expanded', 'false'); if (fokus) c.focus({ preventScroll: true }); }
+    }
+    function buka() {
+      cal = { dari: dari(), sampai: sampai(), bulan: pusat().slice(0, 7) };
+      if (!cal.dari) cal.sampai = '';
+      pop = document.createElement('div'); pop.className = 'pop'; pop.setAttribute('role', 'dialog'); pop.setAttribute('aria-label', 'Pilih periode');
+      box.appendChild(pop); document.body.classList.add('adapop'); box.querySelector('.control').setAttribute('aria-expanded', 'true');
+      document.addEventListener('pointerdown', diluar);
+      gambar(pusat());
+      if (window.innerWidth > 860) { var lebih = pop.getBoundingClientRect().right - document.documentElement.clientWidth + 12; if (lebih > 0) pop.style.left = -lebih + 'px'; }   // jangan keluar layar
+    }
+    box.addEventListener('click', function (e) {
+      var b = e.target.closest('button'), r; if (!b) return;
+      var d = b.dataset;
+      if (b.classList.contains('control')) return pop ? tutup() : buka();
+      if (d.langkah) { r = satuBulan(geserBulan(pusat().slice(0, 7), +d.langkah)); return pakai(r[0], r[1], '', '[data-langkah="' + d.langkah + '"]'); }
+      if (d.kunci) { r = App.rentangPeriode(d.kunci); return pakai(r.dari, r.sampai, d.kunci); }
+      if (d.geser) { cal.bulan = geserBulan(cal.bulan, +d.geser); gambar(); pop.querySelector('[data-geser="' + d.geser + '"]').focus(); }
+      else if (d.bulan) { r = satuBulan(d.bulan); cal.dari = r[0]; cal.sampai = r[1]; gambar(); pop.querySelector('[data-pakai]').focus(); }
+      else if (d.hari) { if (!cal.dari || cal.sampai) { cal.dari = d.hari; cal.sampai = ''; } else if (d.hari < cal.dari) cal.dari = d.hari; else cal.sampai = d.hari; gambar(d.hari); }
+      else if ('batal' in d) tutup(true);
+      else if ('pakai' in d) pakai(cal.dari, cal.sampai || cal.dari);
+    });
+    box.addEventListener('pointerover', function (e) {
+      var h = e.target.closest('[data-hari]'); if (!pop || !h || !cal.dari || cal.sampai) return;
+      App.$$('[data-hari]', pop).forEach(function (b) { b.classList.toggle('maybe', b.dataset.hari > cal.dari && b.dataset.hari <= h.dataset.hari); });
+    });
+    box.addEventListener('keydown', function (e) {
+      if (!pop) return;
+      if (e.key === 'Escape') { e.stopPropagation(); return tutup(true); }
+      var h = document.activeElement && document.activeElement.dataset.hari, n = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }[e.key]; if (!h || !n) return;
+      e.preventDefault(); var ke = geserHari(h, n); if (ke > App.today()) return;
+      var ada = pop.querySelector('[data-hari="' + ke + '"]'); if (!ada || !ada.offsetParent) cal.bulan = ke.slice(0, 7);
+      gambar(ke);
+    });
+    // Nilai yang diisi dari kode (mis. filter tersimpan) langsung terlihat di tombol.
+    [iDari, iSampai].forEach(function (i) {
+      Object.defineProperty(i, 'value', { configurable: true, get: function () { return NILAI.get.call(this); }, set: function (v) { NILAI.set.call(this, v); gambarTombol(); } });
+    });
+    gambarTombol();
+  }
+  App.pasangPeriode = function () { App.$$('[data-periode]').forEach(pasang); };
+})();
+</script>

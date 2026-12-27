@@ -48,7 +48,7 @@ function bukaSesiHariIni(token, idProgram) {
       var existing = readAll_('SESI').filter(function (x) { return x.id_program === idProgram && x.tanggal === today; });
       var open = existing.filter(function (x) { return x.status === 'Dibuka'; })[0];
       if (open) return strip_(open);
-      if (existing.length) throw new Error('Sesi hari ini sudah ditutup. Minta admin membukanya kembali.');
+      if (existing.length) throw new Error('Absen hari ini sudah selesai. Minta admin melanjutkannya di menu Atur Program.');
       var m = String(p.jadwal || '').match(/(\d{1,2})[:.](\d{2})/);
       var rec = {
         id_sesi: nextId_('SESI', 'id_sesi', 'SES', 4), id_program: idProgram, tanggal: today,
@@ -69,7 +69,7 @@ function bukaSesiHariIni(token, idProgram) {
 function getSesiData(token, idSesi) {
   return respond_(function () {
     var sesi = findBy_('SESI', 'id_sesi', idSesi);
-    if (!sesi) throw new Error('Sesi tidak ditemukan.');
+    if (!sesi) throw new Error('Pertemuan tidak ditemukan.');
     var s = requireAuth_(token, 'petugas', sesi.id_program);
     var p = findBy_('PROGRAM', 'id_program', sesi.id_program);
     var jamaahRows = readAll_('DATA_JAMAAH');
@@ -117,10 +117,10 @@ function formMetaJamaah_(rows) {
 function daftarJamaahPetugas(token, idSesi, data, tandaiHadir) {
   return respond_(function () {
     var sesi = findBy_('SESI', 'id_sesi', idSesi);
-    if (!sesi) throw new Error('Sesi tidak ditemukan.');
+    if (!sesi) throw new Error('Pertemuan tidak ditemukan.');
     var s = requireAuth_(token, 'petugas', sesi.id_program);
     if (sesi.status !== 'Dibuka' || sesi.tanggal !== today_()) {
-      throw new Error('Pendaftaran hanya bisa saat bertugas: sesi hari ini harus sedang dibuka.');
+      throw new Error('Pendaftaran hanya bisa saat bertugas: absen hari ini harus sedang berjalan.');
     }
     data = data || {};
     var rec = normalizeJamaah_({
@@ -173,7 +173,7 @@ function daftarJamaahPetugas(token, idSesi, data, tandaiHadir) {
 function getSesiAbsensi(token, idSesi) {
   return respond_(function () {
     var sesi = findBy_('SESI', 'id_sesi', idSesi);
-    if (!sesi) throw new Error('Sesi tidak ditemukan.');
+    if (!sesi) throw new Error('Pertemuan tidak ditemukan.');
     requireAuth_(token, 'petugas', sesi.id_program);
     return { status: sesi.status, records: sesiRecords_(idSesi) };
   });
@@ -187,7 +187,7 @@ function getSesiAbsensi(token, idSesi) {
 function catatAbsensi(token, idSesi, items) {
   return respond_(function () {
     var sesi = findBy_('SESI', 'id_sesi', idSesi);
-    if (!sesi) throw new Error('Sesi tidak ditemukan.');
+    if (!sesi) throw new Error('Pertemuan tidak ditemukan.');
     var s = requireAuth_(token, 'petugas', sesi.id_program);
     if (!Array.isArray(items) || !items.length) return [];
     if (items.length > 500) throw new Error('Terlalu banyak data sekaligus.');
@@ -246,7 +246,7 @@ function catatAbsensi(token, idSesi, items) {
 function tutupSesi(token, idSesi) {
   return respond_(function () {
     var sesi = findBy_('SESI', 'id_sesi', idSesi);
-    if (!sesi) throw new Error('Sesi tidak ditemukan.');
+    if (!sesi) throw new Error('Pertemuan tidak ditemukan.');
     var s = requireAuth_(token, 'petugas', sesi.id_program);
     return withLock_(function () {
       var p = findBy_('PROGRAM', 'id_program', sesi.id_program);
@@ -289,7 +289,7 @@ function sesiRecords_(idSesi) {
 function catatSelesai(token, idSesi, items) {
   return respond_(function () {
     var sesi = findBy_('SESI', 'id_sesi', idSesi);
-    if (!sesi) throw new Error('Sesi tidak ditemukan.');
+    if (!sesi) throw new Error('Pertemuan tidak ditemukan.');
     var s = requireAuth_(token, 'petugas', sesi.id_program);
     if (!Array.isArray(items) || !items.length) return [];
     if (items.length > 500) throw new Error('Terlalu banyak data sekaligus.');

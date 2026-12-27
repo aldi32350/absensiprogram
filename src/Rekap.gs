@@ -127,7 +127,7 @@ function rekapSesi(token, idSesi) {
     requireAuth_(token, 'admin');
     var db = loadRekapDb_();
     var sesi = db.sesiById[idSesi];
-    if (!sesi) throw new Error('Sesi tidak ditemukan.');
+    if (!sesi) throw new Error('Pertemuan tidak ditemukan.');
     var p = db.program[sesi.id_program];
     var recs = db.absensi.filter(function (a) { return a.id_sesi === idSesi; });
     var byJ = {};
@@ -480,11 +480,11 @@ function tandaiAbsensiAdmin(token, idSesi, idJamaah, status, keterangan) {
     if (STATUS_LIST.indexOf(status) === -1) throw new Error('Status tidak valid.');
     return withLock_(function () {
       var sesi = findBy_('SESI', 'id_sesi', idSesi);
-      if (!sesi) throw new Error('Sesi tidak ditemukan.');
+      if (!sesi) throw new Error('Pertemuan tidak ditemukan.');
       if (!findBy_('DATA_JAMAAH', 'id_jamaah', idJamaah)) throw new Error('Jamaah tidak ditemukan.');
       var all = readAll_('ABSENSI'), maxNum = 0;
       all.forEach(function (a) {
-        if (a.id_sesi === idSesi && a.id_jamaah === idJamaah) throw new Error('Jamaah ini sudah tercatat di sesi tersebut. Gunakan koreksi.');
+        if (a.id_sesi === idSesi && a.id_jamaah === idJamaah) throw new Error('Jamaah ini sudah tercatat di pertemuan tersebut. Gunakan koreksi.');
         var n = parseInt(String(a.id_absensi).replace(/\D/g, ''), 10);
         if (n > maxNum) maxNum = n;
       });

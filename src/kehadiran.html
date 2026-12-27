@@ -158,7 +158,7 @@ window.Kehadiran = (function () {
       var list = x.hadir.map(function (i) { return D.jamaah[i] && { i: i, nama: D.jamaah[i].nama, ket: alamat(D.jamaah[i]) }; })
         .sort(function (a, b) { return a.nama.localeCompare(b.nama); });
       return '<div class="kh-sesi"><div class="panel-head"><b>' + esc(namaProg(x.s.prog)) + (x.s.jam ? ' · ' + esc(x.s.jam) : '') + ' · ' + list.length + ' hadir</b>' +
-        '<button type="button" class="btn sm" data-kh-sesi="' + esc(x.s.id) + '" data-prog="' + esc((D.programs[x.s.prog] || {}).id || '') + '">Buka rekap sesi</button></div>' +
+        '<button type="button" class="btn sm" data-kh-sesi="' + esc(x.s.id) + '" data-prog="' + esc((D.programs[x.s.prog] || {}).id || '') + '">Buka daftar hadir</button></div>' +
         (list.length ? '<div class="kh-nama">' + list.map(function (o) {
           return '<button type="button" data-kh-j="' + o.i + '"><b>' + esc(o.nama) + '</b><small>' + esc(o.ket) + '</small></button>';
         }).join('') + '</div>' : '<div class="empty">Tidak ada yang hadir.</div>') + '</div>';

@@ -55,7 +55,6 @@
     var list = filtered();
     var aktif = state.rows.filter(function (f) { return f.status === 'Aktif'; }).length;
     if (Admin.current === 'fasilitator') Admin.setSubtitle(aktif + ' fasilitator aktif · ' + state.tanpa + ' jamaah aktif belum punya fasilitator');
-    Admin.setCount('fasilitator', aktif);
     $('#fsBody').innerHTML = list.length ? list.map(function (f) {
       return '<tr data-id="' + App.esc(f.id_fasilitator) + '">' +
         '<td>' + pasangan(f.nama).map(function (n) { return '<b style="display:block">' + App.esc(n) + '</b>'; }).join('') + '<div class="dim mono">' + App.esc(f.id_fasilitator) + '</div></td>' +
