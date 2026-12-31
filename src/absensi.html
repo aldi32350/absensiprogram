@@ -196,12 +196,20 @@
       S.home = h;
       renderHome();
       if (!autoEnter) return;
-      // Lanjutkan sesi terakhir (mis. setelah HP di-refresh) atau masuk otomatis bila hanya 1 sesi dibuka.
+      // Lanjutkan sesi terakhir (mis. setelah HP di-refresh) atau masuk otomatis bila hanya 1 sesi hari ini dibuka.
       var openList = [];
-      h.programs.forEach(function (p) { p.sesi.forEach(function (x) { if (x.status === 'Dibuka') openList.push(x.id_sesi); }); });
+      var todayOpen = [];
+      h.programs.forEach(function (p) {
+        p.sesi.forEach(function (x) {
+          if (x.status === 'Dibuka') {
+            openList.push(x.id_sesi);
+            if (!x.tanggal || x.tanggal === h.today) todayOpen.push(x.id_sesi);
+          }
+        });
+      });
       var cur = App.store.get(K_CUR, '');
       if (cur && openList.indexOf(cur) !== -1) openSesi(cur);
-      else if (openList.length === 1 && h.programs.filter(function (p) { return p.sesi.some(function (x) { return x.status === 'Dibuka'; }); }).length === 1) openSesi(openList[0]);
+      else if (openList.length === 1 && todayOpen.length === 1) openSesi(todayOpen[0]);
     });
   }
 
@@ -211,16 +219,23 @@
     $('#homeHello').textContent = 'Assalamu\'alaikum, ' + ((s.nama || h.nama || '').split(' ')[0] || 'Petugas');
     $('#homeDate').textContent = App.tgl(h.today, true) + ' · pilih program untuk mulai absensi';
     $('#homeList').innerHTML = h.programs.length ? h.programs.map(function (p) {
-      var open = p.sesi.filter(function (x) { return x.status === 'Dibuka'; }).pop();
-      var closed = !open && p.sesi.length;
+      var sesiHariIni = p.sesi.filter(function (x) { return !x.tanggal || x.tanggal === h.today; });
+      var sesiLalu = p.sesi.filter(function (x) { return x.tanggal && x.tanggal < h.today && x.status === 'Dibuka'; });
+      var open = sesiHariIni.filter(function (x) { return x.status === 'Dibuka'; }).pop();
+      var closed = !open && sesiHariIni.length;
       var sub = open ? 'Dimulai ' + App.esc(open.jam_mulai || '') + ' · ' + open.hadir + ' / ' + p.peserta + ' hadir'
               : closed ? 'Absen hari ini sudah selesai' : 'Belum dimulai hari ini · ' + p.peserta + ' peserta';
       var btn = open ? '<button class="btn success xl block" data-open="' + App.esc(open.id_sesi) + '"><i data-lucide="scan-barcode"></i> Mulai Scan</button>'
               : closed ? '' : '<button class="btn gold xl block" data-buka="' + App.esc(p.id_program) + '"><i data-lucide="calendar-plus"></i> Mulai Absen Hari Ini</button>';
+      var laluHtml = sesiLalu.map(function (x) {
+        return '<button class="btn block" style="margin-top:8px;justify-content:flex-start;text-align:left" data-open="' + App.esc(x.id_sesi) + '">' +
+          '<i data-lucide="clock"></i><span><b>Susulan · ' + App.esc(App.tgl(x.tanggal, true)) + '</b>' +
+          '<br><small style="opacity:.8">Belum selesai · ' + x.hadir + ' / ' + p.peserta + ' hadir</small></span></button>';
+      }).join('');
       return '<div class="glass card prog-tile">' +
         '<div class="pt-top"><div class="pt-ic"><i data-lucide="calendar-check"></i></div>' +
         '<div class="grow"><div class="pt-name">' + App.esc(p.nama_program) + '</div><div class="pt-sub">' + sub + '</div></div></div>' +
-        btn + '</div>';
+        btn + laluHtml + '</div>';
     }).join('') : '<div class="glass card empty">Anda belum ditugaskan ke program aktif. Hubungi admin.</div>';
     App.icons();
   }

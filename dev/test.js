@@ -471,4 +471,40 @@ describe('Absensi Jamaah — Integration Test Lokal (Tahap 1)', () => {
       assert.equal(x.code, 'FORBIDDEN');
     }
   });
+
+  it('10. Sesi Lalu Belum Ditutup (Petugas H+) & Absen Susulan Admin', async () => {
+    const home = await callApi('petugasHome', petugasToken);
+    const mimProg = home.data.programs.find(p => p.nama_program.indexOf('MIM') !== -1);
+    assert.ok(mimProg);
+
+    const sesiLalu = await callApi('saveSesi', adminToken, {
+      id_program: mimProg.id_program,
+      tanggal: '2026-01-01',
+      jam_mulai: '08:00',
+      keterangan: 'Pertemuan uji belum selesai',
+      status: 'Dibuka'
+    });
+    assert.equal(sesiLalu.ok, true);
+
+    const homeAfter = await callApi('petugasHome', petugasToken);
+    const mimAfter = homeAfter.data.programs.find(p => p.id_program === mimProg.id_program);
+    const found = mimAfter.sesi.find(s => s.id_sesi === sesiLalu.data.id_sesi);
+    assert.ok(found, 'pertemuan lalu yang belum selesai harus tampil di petugasHome');
+    assert.equal(found.tanggal, '2026-01-01');
+    assert.equal(found.status, 'Dibuka');
+
+    const absSusulanPtg = await callApi('catatAbsensi', petugasToken, sesiLalu.data.id_sesi, [
+      { client_id: 'hplus1', id_jamaah: 'MIM-0001', status: 'Hadir', metode: 'Manual' }
+    ]);
+    assert.equal(absSusulanPtg.ok, true);
+    assert.equal(absSusulanPtg.data[0].result, 'ok');
+
+    const absSusulanAdm = await callApi('tandaiAbsensiAdmin', adminToken, sesiLalu.data.id_sesi, 'DMY-0002', 'Hadir', 'Susulan H+1');
+    assert.equal(absSusulanAdm.ok, true);
+
+    const rekLalu = await callApi('rekapSesi', adminToken, sesiLalu.data.id_sesi);
+    assert.equal(rekLalu.ok, true);
+    assert.ok(rekLalu.data.rows.some(r => r.id_jamaah === 'MIM-0001' && r.status === 'Hadir'));
+    assert.ok(rekLalu.data.rows.some(r => r.id_jamaah === 'DMY-0002' && r.status === 'Hadir'));
+  });
 });

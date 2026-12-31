@@ -46,8 +46,11 @@
   function stat(label, value, cls, icon) {
     return '<div class="kstat ' + (cls || '') + '"><div class="ic"><i data-lucide="' + icon + '"></i></div><div class="l">' + label + '</div><div class="v">' + value + '</div></div>';
   }
-  function table(title, headHtml, bodyHtml, note, footHtml) {
-    return '<div class="card panel"><div class="panel-head"><h2>' + title + '</h2>' + (note ? '<span class="dim">' + note + '</span>' : '') + '</div>' +
+  function table(title, headHtml, bodyHtml, note, footHtml, actHtml) {
+    return '<div class="card panel"><div class="panel-head"><h2>' + title + '</h2>' +
+      (actHtml ? '<div class="row" style="gap:8px;align-items:center">' + (note ? '<span class="dim">' + note + '</span>' : '') + actHtml + '</div>'
+               : (note ? '<span class="dim">' + note + '</span>' : '')) +
+      '</div>' +
       '<div class="table-wrap" style="box-shadow:none;border-radius:12px"><table class="table"><thead><tr>' + headHtml + '</tr></thead><tbody>' + bodyHtml + '</tbody></table></div>' +
       (footHtml || '') + '</div>';
   }
@@ -274,7 +277,10 @@
         stat('Izin / Sakit / Alpa', r.Izin + ' / ' + r.Sakit + ' / ' + r.Alpa, r.Alpa ? 'bad' : '', 'x') +
       '</div>' +
       table('Daftar jamaah tercatat', th([['Nama'], ['Desa'], ['Status'], ['Jam hadir'], ['Selesai'], ['Metode'], ['Petugas'], ['Keterangan'], ['Aksi', 'right']]),
-        body || '<tr><td colspan="9" class="empty">Belum ada yang tercatat di pertemuan ini.</td></tr>', d.rows.length + ' orang', moreFooterHtml(d.rows.length, Math.min(d.rows.length, S.limit)));
+        body || '<tr><td colspan="9" class="empty">Belum ada yang tercatat di pertemuan ini.</td></tr>',
+        d.rows.length + ' orang',
+        moreFooterHtml(d.rows.length, Math.min(d.rows.length, S.limit)),
+        '<button type="button" class="btn sm primary" data-susulan><i data-lucide="user-plus"></i> Catat Absen Susulan</button>');
     S.tables = [{
       name: 'Sesi ' + s.tanggal,
       headers: ['ID Jamaah', 'Nama', 'Desa', 'Peserta', 'Status', 'Waktu Hadir', 'Waktu Selesai', 'Hadiah', 'Metode', 'Petugas', 'Keterangan'],
@@ -422,12 +428,47 @@
       onSubmit: function (v) { return App.api('tandaiAbsensiAdmin', S.last.sesi.id_sesi, idJ, v.status, v.keterangan); }
     }).then(function (r) { if (r) { App.toast('Absensi dicatat', 'ok'); run(); } });
   }
+  function tandaiSusulan() {
+    if (!S.last || !S.last.sesi) return;
+    var sudah = {};
+    (S.last.rows || []).forEach(function (r) { sudah[r.id_jamaah] = true; });
+    var belum = (S.meta ? S.meta.jamaah : []).filter(function (j) { return j[3] === 'Aktif' && !sudah[j[0]]; });
+    if (!belum.length) { App.toast('Semua jamaah aktif sudah tercatat di pertemuan ini.', 'warn'); return; }
+    var dl = belum.map(function (j) {
+      return '<option value="' + App.esc(j[1] + ' · ' + j[0]) + '">' + App.esc(j[2] || '') + '</option>';
+    }).join('');
+    App.formModal({
+      title: 'Catat Absen Susulan',
+      okText: 'Catat',
+      values: { status: 'Hadir', keterangan: '' },
+      html: '<p class="muted" style="margin:0">Pertemuan: <b>' + App.esc(S.last.program.nama_program) + '</b> · ' + App.esc(App.tgl(S.last.sesi.tanggal, true)) +
+          (S.last.sesi.status === 'Ditutup' ? ' <span class="badge">Ditutup</span>' : '') + '</p>' +
+        '<label class="field"><span>Pilih jamaah *</span>' +
+          '<input class="input" name="jamaah" list="rkSusulanList" required placeholder="Ketik nama atau No Jamaah…" autocomplete="off">' +
+          '<datalist id="rkSusulanList">' + dl + '</datalist></label>' +
+        '<label class="field"><span>Status</span><select class="input" name="status">' + STATUS_OPTS + '</select></label>' +
+        '<label class="field"><span>Keterangan</span><input class="input" name="keterangan" placeholder="mis. Lupa absen H+1"></label>',
+      onSubmit: function (v) {
+        var raw = String(v.jamaah || '').trim();
+        var m = raw.match(/·\s*([A-Z0-9][A-Z0-9\-]{3,19})\s*$/i);
+        var jid = m ? m[1].toUpperCase() : '';
+        if (!jid) {
+          var q = App.norm(raw);
+          var hit = belum.filter(function (j) { return App.norm(j[1]) === q || j[0].toUpperCase() === raw.toUpperCase(); });
+          if (hit.length === 1) jid = hit[0][0];
+        }
+        if (!jid) throw new Error('Pilih jamaah dari daftar saran terlebih dahulu.');
+        return App.api('tandaiAbsensiAdmin', S.last.sesi.id_sesi, jid, v.status, v.keterangan);
+      }
+    }).then(function (r) { if (r) { App.toast('Absensi susulan dicatat', 'ok'); run(); } });
+  }
   $('#rkOut').addEventListener('click', function (e) {
     var b;
     if (isKh()) return Kehadiran.klik(e);
     if ((b = e.target.closest('[data-edit]'))) koreksi(b.dataset.edit);
     else if ((b = e.target.closest('[data-del]'))) hapus(b.dataset.del);
     else if ((b = e.target.closest('[data-mark]'))) tandai(b.dataset.mark);
+    else if ((b = e.target.closest('[data-susulan]'))) tandaiSusulan();
     else if ((b = e.target.closest('[data-rk-more]'))) {
       S.limit += RK_PAGE;
       if (S.tab === 'sesi') renderSesi(S.last);

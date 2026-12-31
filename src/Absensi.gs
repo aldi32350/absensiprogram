@@ -15,7 +15,9 @@ function petugasHome(token) {
     var programs = readAll_('PROGRAM').filter(function (p) {
       return p.status === 'Aktif' && (!mine || mine.indexOf(p.id_program) !== -1);
     });
-    var sesi = readAll_('SESI').filter(function (x) { return x.tanggal === today; });
+    var sesi = readAll_('SESI').filter(function (x) {
+      return x.tanggal === today || (x.tanggal < today && x.status === 'Dibuka');
+    });
     var absensi = readAll_('ABSENSI');
     var jamaah = readAll_('DATA_JAMAAH');
     var hadir = {};
@@ -25,9 +27,9 @@ function petugasHome(token) {
       nama: s.nama,
       programs: programs.map(function (p) {
         var ss = sesi.filter(function (x) { return x.id_program === p.id_program; })
-          .sort(function (a, b) { return (a.jam_mulai || '').localeCompare(b.jam_mulai || ''); })
+          .sort(function (a, b) { return (a.tanggal + (a.jam_mulai || '')).localeCompare(b.tanggal + (b.jam_mulai || '')); })
           .map(function (x) {
-            return { id_sesi: x.id_sesi, jam_mulai: x.jam_mulai, keterangan: x.keterangan,
+            return { id_sesi: x.id_sesi, tanggal: x.tanggal, jam_mulai: x.jam_mulai, keterangan: x.keterangan,
                      status: x.status, hadir: hadir[x.id_sesi] || 0 };
           });
         return { id_program: p.id_program, nama_program: p.nama_program, jadwal: p.jadwal,
